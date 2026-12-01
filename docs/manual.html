@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f6f5">
+  <meta name="description" content="Learn to configure TREX sources, samples and substrates, simulate diffraction, and plan exposures on the JUNGFRAU detector.">
+  <title>Simulator manual · TREX Diffraction Lab</title>
+  <link rel="icon" type="image/png" href="./trex-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./manual.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" aria-label="TREX Diffraction Lab home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="8.5"/><circle cx="16" cy="16" r="3"/><path d="M16 3.5v7.5m0 10v7.5M3.5 16H11m10 0h7.5"/></svg>
+        </span>
+        <span><strong>TREX</strong> <span class="brand-divider"></span> Diffraction Lab</span>
+      </a>
+      <nav class="topbar-actions" aria-label="Simulator resources">
+        <a class="button button-quiet" href="./reference.html">Atomic data</a>
+        <a class="button button-outline" href="./">Simulator</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page manual-page">
+    <header class="intro manual-intro">
+      <h1>Simulator manual</h1>
+      <p>Set up a sample and detector, interpret the diffraction pattern, and estimate exposure for a visible 2D signal.</p>
+    </header>
+
+    <div class="manual-layout">
+      <nav class="panel manual-contents" aria-labelledby="contents-title">
+        <h2 id="contents-title">Contents</h2>
+        <ul>
+          <li><a href="#quick-start">Quick start</a></li>
+          <li><a href="#x-ray-sources">X-ray sources and background</a></li>
+          <li><a href="#geometry">Detector geometry</a></li>
+          <li><a href="#samples">Samples and custom structures</a></li>
+          <li><a href="#powder">Powder rings</a></li>
+          <li><a href="#single-crystal">Single-crystal spots</a></li>
+          <li><a href="#absorption">Absorption and ideal thickness</a></li>
+          <li><a href="#substrates">Substrates</a></li>
+          <li><a href="#exposure">Exposure and 2D visibility</a></li>
+          <li><a href="#detector-frame">Detector image and pixel masks</a></li>
+          <li><a href="#analysis">Reflection analysis and rocking curves</a></li>
+          <li><a href="#photon-budget">Photon budget</a></li>
+          <li><a href="#troubleshooting">Troubleshooting</a></li>
+        </ul>
+      </nav>
+
+      <article class="panel manual-article" aria-label="TREX simulator instructions">
+        <section id="quick-start" aria-labelledby="quick-start-title">
+          <h2 id="quick-start-title">Quick start</h2>
+          <p>The settings panel defines the experiment. The detector and results panels update as fields change. Wait for <strong>Frame updated</strong> at the bottom of the detector panel after changing a setting.</p>
+          <h3>Reproduce a PXS powder example</h3>
+          <ol>
+            <li>Click <strong>Reset</strong> for the default LaB₆ powder, 10 µm sample thickness, and no substrates or additional mask.</li>
+            <li>Choose <strong>PXS</strong>, then click <strong>Use PXS reference pose</strong>. Leave the incident flux at 220 photons/ms and the background scale at 1×. The reference pose sets the distance to 65 mm.</li>
+            <li>In <strong>2D visibility</strong>, select the <strong>(1 1 0)</strong> ring at about 30.416°. Set <strong>Binning</strong> to <strong>8 × 8</strong> and leave <strong>Target ring coverage</strong> at 50%.</li>
+            <li>Click <strong>Use exposure</strong>. The suggested time is about <strong>388 s</strong> and the image switches to <strong>Photon counts</strong> at that exposure. At 4 × 4 binning the same target takes about 699 s in this model.</li>
+          </ol>
+          <p class="manual-callout">To try a crystal, select <strong>Single crystal</strong>, click <strong>Align a spot</strong>, then open <strong>Rocking curve</strong>. Drag the angle slider to see the spot’s response to rotation.</p>
+        </section>
+
+        <section id="x-ray-sources" aria-labelledby="source-title">
+          <h2 id="source-title">X-ray sources and background</h2>
+          <p>Both sources use the fixed Cu Kα wavelength of 1.5421 Å, about 8.04 keV. <strong>Incident flux</strong> is the number of photons delivered to the sample per 1 ms cycle. You can type a different flux or restore the source’s value with <strong>Use nominal</strong>.</p>
+          <div class="manual-table">
+            <table>
+              <thead><tr><th scope="col">Source</th><th scope="col">Nominal flux</th><th scope="col">Background at 1×</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">X-ray tube</th><td>1,531 photons/ms</td><td>About 4.8 diffuse counts per cycle over the active area in the centered 86 mm setup. The diffuse profile follows the beam position and detector pose.</td></tr>
+                <tr><th scope="row">PXS</th><td>220 photons/ms</td><td>About 6.13 diffuse counts per cycle over the active area, plus a compact spurious spot measured in the BGR runs. The diffuse pattern varies across the detector.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>Background scale</strong> multiplies the selected source’s diffuse background and, for PXS, its spurious spot. Set it to 0 to turn those terms off. They also scale with the incident flux and exposure. At the PXS reference pose, the spurious spot is near detector column 326.7, row 1185.7, in the lower left in <strong>Detector order</strong>.</p>
+          <p>The <strong>direct beam</strong> is calculated separately. Its peak position and width depend on the installed geometry and source profile. Its intensity follows transmission through the main sample and all substrates, the detector response, and the pixel mask. Open <strong>Tube calibration</strong> or <strong>PXS calibration</strong> for the measured rates, beam widths, reference poses, and calibration assumptions. PXS rates are normalized per 1 ms cycle, with the measured detector gate described in the calibration dialog.</p>
+        </section>
+
+        <section id="geometry" aria-labelledby="geometry-title">
+          <h2 id="geometry-title">Detector geometry</h2>
+          <p>The PSI JUNGFRAU 1.5M frame has 1,030 columns and 1,614 rows, with 75 µm pixels and a 320 µm silicon sensor. The detector model projects rays onto the configured face and accounts for pixel solid angle, silicon efficiency, and the mask.</p>
+          <dl class="manual-definitions">
+            <div><dt>Distance</dt><dd>Enter the sample-to-detector arm distance in mm. A larger distance makes a given diffraction angle span more pixels and reduces the angular range on the detector.</dd></div>
+            <div><dt>Relative arm angle</dt><dd>Rotates the detector around the sample and turns the face with the arm. In the tube calibration, relative angles 0°, +14°, and +17° correspond to runs labeled 37°, 23°, and 20°. With the additional tilts at zero, a positive arm angle puts the left edge farther downstream.</dd></div>
+            <div><dt>Additional face tilt</dt><dd>Pitch tips the top and bottom, yaw tips the left and right edges, and roll turns the face in its plane. These rotations are relative to the arm, which provides its own yaw. <strong>Face normal to beam</strong> shows the combined angle.</dd></div>
+            <div><dt>Arm-axis pixel</dt><dd>Sets the detector column and row at the rotation pivot. At zero arm angle it sits on the incident beam. The edge readouts give the signed positions along the beam at the middle of each side.</dd></div>
+          </dl>
+          <p>Switching to PXS selects its source model. Click <strong>Use PXS reference pose</strong> to load the corresponding geometry at 65 mm and beam center (528.1, 984.5). The default tube geometry is centered at 86 mm. A tilted detector cuts the powder diffraction cone obliquely, producing elliptical rings or open arcs and moving the projected crystal spots.</p>
+        </section>
+
+        <section id="samples" aria-labelledby="samples-title">
+          <h2 id="samples-title">Samples and custom structures</h2>
+          <p>Choose <strong>Powder</strong> for a collection of crystallite orientations or <strong>Single crystal</strong> for one oriented crystal. Both modes use the selected unit cell and atomic sites. The lattice determines the plane spacing <var>d</var>, and <span class="manual-math">2<var>d</var> sin θ = λ</span> sets the diffraction angle. Atomic form factors, occupancy, and displacement determine the strength of each allowed reflection through the squared structure factor.</p>
+          <h3>Use a reference material</h3>
+          <p>The <strong>Material</strong> menu includes 20 presets. <strong>View structure</strong> shows the space group, unit cell, independent atom sites, and multiplicities. You can vary <var>a</var>, <var>b</var>, and <var>c</var> in Å and expand <strong>Cell angles</strong> for α, β, and γ in degrees. The preset’s fractional sites follow the changed cell. Use the structure editor when you need a different symmetry or atomic basis.</p>
+          <div class="manual-table">
+            <table>
+              <thead><tr><th scope="col">Menu group</th><th scope="col">Materials</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Standards and salts</th><td>LaB₆, silicon, NaCl, MgO, CaF₂</td></tr>
+                <tr><th scope="row">Elements</th><td>Germanium, diamond, graphite, aluminium, copper, α-iron, tungsten, magnesium</td></tr>
+                <tr><th scope="row">Oxides and minerals</th><td>ZnO, corundum, α-quartz, rutile, anatase</td></tr>
+                <tr><th scope="row">Functional crystals</th><td>Tetragonal BaTiO₃ and KDP</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>Define the atomic structure</h3>
+          <ol>
+            <li>Select <strong>Custom lattice</strong> and open <strong>Edit structure</strong>, or use <strong>View structure</strong> followed by <strong>Edit a copy</strong> to start from a preset.</li>
+            <li>Search for a <strong>space group</strong> by number or symbol. Select the setting and origin used by your structure data. The editor includes all 230 space groups and offers alternative settings where available. Enter compatible cell lengths and angles.</li>
+            <li>Use <strong>Add atom site</strong> for each independent position in the asymmetric unit. Enter the element and fractional <var>x</var>, <var>y</var>, and <var>z</var> in that setting. Decimals and exact fractions such as <code>1/3</code> are accepted. A label can help identify the site.</li>
+            <li>Enter occupancy from 0 to 1 and <var>B</var><sub>iso</sub> in Å². Use occupancy 1 for a fully occupied special position. The simulator expands each site by symmetry and reports its multiplicity. Enter 0 for <var>B</var><sub>iso</sub> to omit the displacement correction for that site.</li>
+            <li>Click <strong>Apply structure</strong>. Correct any highlighted error before applying. The saved custom lattice is available in this browser and can also be selected as a substrate.</li>
+          </ol>
+          <p>For reference values and the <span class="manual-math"><var>B</var><sub>iso</sub> = 8π²<var>U</var><sub>iso</sub></span> converter, open <a href="./reference.html#displacement">Atomic data · Isotropic displacement</a>.</p>
+        </section>
+
+        <section id="powder" aria-labelledby="powder-title">
+          <h2 id="powder-title">Powder rings</h2>
+          <p>Each allowed plane spacing produces a cone of scattering. The detector records the part of the cone that intersects its active face. The <strong>Powder rings</strong> table gives a representative <var>hkl</var> for each spacing, its 2θ, the expected photons on active pixels, and the radial FWHM in degrees of 2θ.</p>
+          <dl class="manual-definitions">
+            <div><dt>Instrument FWHM</dt><dd>Sets the baseline angular width in degrees of 2θ. The detector pixel pitch and beam divergence also contribute.</dd></div>
+            <div><dt>Preferred orientation</dt><dd>March–Dollase <var>r</var> = 1 gives a random powder. Set a preferred plane <var>hkl</var>, a texture-axis tilt relative to the beam, and an azimuth measured from lab +X toward +Y. Values of <var>r</var> away from 1 redistribute intensity between rings and around their arcs.</dd></div>
+            <div><dt>Crystallite size</dt><dd>Enter the coherent diffracting length in nm. Smaller domains give more Scherrer broadening, which grows with 1/cos θ. Use 0 to omit this term.</dd></div>
+            <div><dt>Microstrain and divergence</dt><dd>Microstrain is entered as a percentage and broadens peaks with tan θ. Beam divergence adds an angular FWHM in degrees.</dd></div>
+          </dl>
+          <p>Widths combine in quadrature in the Gaussian model. Broadening redistributes the signal across pixels, so a wider ring can look fainter at its central pixels even when many photons are recorded across the ring. Use <strong>Caglioti plot</strong> to inspect the radial width curve.</p>
+        </section>
+
+        <section id="single-crystal" aria-labelledby="crystal-title">
+          <h2 id="crystal-title">Single-crystal spots</h2>
+          <p>A crystal produces spots where a plane satisfies the Bragg condition within its modeled rocking acceptance and the exiting ray reaches the detector. Adjust the orientation or use <strong>Align a spot</strong> to find an orientation with an accessible reflection.</p>
+          <ul>
+            <li><strong>Lab axes X, Y, Z</strong> are rotations about fixed laboratory axes, applied in X, Y, Z order. <strong>Goniometer angles ω, χ, φ</strong> describe the same orientation in the horizontal four-circle convention. Editing either row updates the other. Near χ = 0° or 180°, more than one angle triple can represent the same orientation.</li>
+            <li>The outer <strong>ω</strong> axis is lab +Y, parallel to the detector arm axis. With the angles at zero, <strong>χ</strong> rotates about the beam (+Z) and <strong>φ</strong> about +Y. The inner axes move with their stages.</li>
+            <li><strong>Mosaic FWHM</strong> widens the range of orientations that can excite a reflection and spreads the spot mainly along the ring tangent. <strong>Detector blur</strong> adds a pixel FWHM.</li>
+            <li>Expand <strong>Spot broadening</strong> for coherent domain size, microstrain, beam divergence, and beam footprint. Size and strain broaden the spot radially. The projected beam footprint and detector response contribute to its size on the frame.</li>
+          </ul>
+          <p><strong>Bragg spots</strong> lists each projected center as (<var>x</var>, <var>y</var>) = (column, row), its integrated photons, and the major × minor FWHM in pixels. The coordinates are zero-based and use <strong>Detector order</strong>. A spot center in a masked pixel loses the spot. An active center near a gap can lose part of its footprint.</p>
+        </section>
+
+        <section id="absorption" aria-labelledby="absorption-title">
+          <h2 id="absorption-title">Absorption and ideal thickness</h2>
+          <p>Enter <strong>Thickness</strong> in µm. The beam enters the flat sample perpendicular to its surface. A thicker sample supplies more scattering material and increases attenuation along the incident and exit paths. The displayed direct transmission includes Bragg depletion as well as absorption.</p>
+          <dl class="manual-definitions">
+            <div><dt>From structure</dt><dd>Density comes from the cell volume and the atomic masses weighted by occupancy and multiplicity. The model weights photoelectric mass absorption coefficients by elemental mass fraction. The bulk density multiplies the mixture coefficient to give linear absorption μ.</dd></div>
+            <div><dt>Density and element coefficients</dt><dd>Set the packing fraction as a percentage of full crystal density. It scales the effective density and the number of scatterers. Edit an element’s mass absorption coefficient in cm²/g when you have a value to use. Blank overrides use the atomic table at 1.5421 Å.</dd></div>
+            <div><dt>Manual</dt><dd>Enter an effective, nonnegative linear μ in mm⁻¹. Packing still controls the amount of scattering material. For a pure absorber, the direct transmission is <span class="manual-math">exp(−μ<var>t</var>)</span> with <var>t</var> in mm.</dd></div>
+          </dl>
+          <h3>Calculate the ideal thickness for a reflection</h3>
+          <p>The calculator follows the selected reflection in <strong>2D visibility</strong>. Type a different 2θ for a manual calculation, or click <strong>Use reflection angle</strong> to link it again. At depth <var>z</var>, the incident beam has travelled <var>z</var> and a forward diffracted ray travels (<var>t</var> − <var>z</var>)/cos(2θ) to the rear surface. The total yield integrates the absorption factors over depth.</p>
+          <p class="manual-formula"><var>t</var><sub>opt</sub> = −cos(2θ) ln[cos(2θ)] / {μ [1 − cos(2θ)]}</p>
+          <p>The small-angle limit is 1/μ. With μ = 10 mm⁻¹, the optimum is 100 µm at 0° and about 69.31 µm at 60°. The calculation applies below 90° and is unbounded when μ = 0. It optimizes the main sample’s absorption-weighted yield for one angle. <strong>Use thickness</strong> copies the optimum into the sample thickness field and updates the frame.</p>
+          <p>Look up mass coefficients in <a href="./reference.html#attenuation">Atomic data · Elemental attenuation</a>.</p>
+        </section>
+
+        <section id="substrates" aria-labelledby="substrates-title">
+          <h2 id="substrates-title">Substrates</h2>
+          <ol>
+            <li>Click <strong>Add substrate</strong>. The default material is borosilicate glass. Choose a common support, another crystal, or <strong>Saved custom lattice</strong>.</li>
+            <li>Set <strong>Substrate diffraction type</strong>. For a crystalline layer, <strong>Powder</strong> generates rings, <strong>Single crystal</strong> generates oriented spots, and <strong>Absorption only</strong> models attenuation. Glass, polyimide, and the custom absorber use <strong>Absorption only</strong>.</li>
+            <li>Enter each layer’s thickness and choose material-based or manual absorption. Expand <strong>Diffraction settings</strong> for packing and the applicable orientation and width controls. A single-crystal support uses its own lab X/Y/Z orientation.</li>
+            <li>Use the layer’s move controls to order the stack from the beam side to the rear. The beam reaches the main sample first, then the substrates top to bottom. Use <strong>Remove</strong> to take out a layer.</li>
+          </ol>
+          <p>A support upstream of another substrate attenuates the direct beam reaching that layer. A layer on the exit side also attenuates forward diffraction, with a longer exit path for oblique rays. Backscattered rays cross layers on the incident side. The model projects secondary reflections from their substrate’s midpoint.</p>
+          <p><strong>Substrate absorption</strong> breaks the expected absorbed photons down by direct and diffracted rays and shows the direct photons leaving each layer. Crystalline layers also report their recorded Bragg photons. Use <strong>Reflection layer</strong> in the sidebar or the analysis dialog to inspect one layer’s reflections.</p>
+        </section>
+
+        <section id="exposure" aria-labelledby="exposure-title">
+          <h2 id="exposure-title">Exposure and 2D visibility</h2>
+          <p>Set <strong>Frames</strong> or <strong>Seconds</strong>. The other field updates automatically. Each frame is one 1 ms cycle, so 2.125 s is 2,125 frames. The upper limit is 1,000,000 s or 1,000,000,000 frames. Mean photon counts scale with incident flux and time for a fixed sample, stack, and geometry.</p>
+          <h3>Plan a visible image</h3>
+          <ol>
+            <li>Pick a <strong>Main-sample reflection</strong> in <strong>2D visibility</strong>. The initial choice is the strongest recorded reflection.</li>
+            <li>Choose <strong>Binning</strong> above the image. <strong>8 × 8</strong> is the default, <strong>4 × 4</strong> gives a finer image, and <strong>Native</strong> uses individual pixels.</li>
+            <li>For powder, set <strong>Target ring coverage</strong>. The default requires 50% of the fully active bins crossed by the ring to meet the contrast threshold. For a crystal, the same threshold applies to the brightest active bin of the selected spot.</li>
+            <li>Click <strong>Use exposure</strong> to set the suggested time and open the binned <strong>Photon counts</strong> view. Use <strong>Resample</strong> to inspect another noise realization at that exposure.</li>
+          </ol>
+          <p>For one bin, <var>S</var> is the reflection’s expected photons and <var>B</var> is the other expected photons in that bin. Local contrast is the excess in units of counting noise.</p>
+          <p class="manual-formula">Local contrast = <var>S</var> / √(<var>S</var> + 1.5<var>B</var>)</p>
+          <p>The extra 0.5<var>B</var> represents the uncertainty of estimating background from two equal-area reference bins. A bin passes at a local contrast of 5. The planner scales exposure to meet the target and rounds up to a whole millisecond. This is a model-based visibility criterion for the selected binning. Actual visibility depends on detector conditions, background, and display contrast.</p>
+          <h3>Read the reflection statistics</h3>
+          <p>Expand <strong>Reflection statistics</strong> for two other measures. <strong>Statistical detectability</strong> is the probability that the combined counts in the selected reflection’s 3σ footprint reach a Poisson threshold with a background-only false-positive limit of 0.135%. It assumes a known mean background. <strong>Relative peak visibility</strong> divides the reflection’s signal by local background at its brightest active native pixel. The ratio can be large when both photon counts are tiny. Use the displayed photon counts to interpret it.</p>
+        </section>
+
+        <section id="detector-frame" aria-labelledby="frame-title">
+          <h2 id="frame-title">Detector image and pixel masks</h2>
+          <p><strong>Expected</strong> shows the model mean, including fractional photons. <strong>Photon counts</strong> draws independent Poisson counts from that mean at each active native pixel. Binning then sums active pixels within each square. The color legend and readout show photons per pixel or per bin as appropriate.</p>
+          <ul>
+            <li><strong>Scale</strong> chooses log or linear colors. <strong>Contrast</strong> changes brightness without changing the calculated counts. Use a log view to inspect weak features around a bright beam.</li>
+            <li><strong>Orientation</strong> toggles the native detector order and the 180° view. Native coordinates start at (0, 0) in the top left. In the rotated view, the top-left pixel is native (1029, 1613). The pixel readout includes its displayed coordinates in the rotated view.</li>
+            <li>Point at the image, or focus it and use the arrow keys, to read column, row, 2θ, <var>q</var> in Å⁻¹, and counts. <strong>Show direct-beam marker</strong> toggles the beam-position guide.</li>
+            <li><strong>Export PNG</strong> saves the current color-mapped detector image at 1,030 × 1,614 pixels with the selected orientation and binning. Select <strong>Native</strong> and <strong>Detector order</strong> for a pixel-aligned view.</li>
+          </ul>
+          <h3>Load an additional mask</h3>
+          <p>The built-in TREX mask excludes the horizontal module gaps at rows 513–550 and 1063–1100, narrow chip borders, and persistent missing pixels. Excluded pixels appear dark in both image modes. Added masks combine with those exclusions.</p>
+          <ol>
+            <li>Expand <strong>Pixel mask</strong> and click <strong>Load mask</strong>. Use detector order with 1,614 rows and 1,030 columns. The app accepts Boolean or numeric NPY and NPZ arrays and PNG images smaller than 48 MB.</li>
+            <li>Choose <strong>Nonzero pixels are masked</strong> for an exclusion array or <strong>Zero pixels are masked</strong> for a validity array. For PNG, visible nonblack pixels represent nonzero values. The NPZ selection order is <code>gap</code>, <code>mask</code>, <code>flags</code>, <code>valid_mask</code>, then <code>arr_0</code>. A <code>valid_mask</code> selects the zero-pixel convention automatically.</li>
+            <li>Check the number of extra masked pixels. Click <strong>Remove</strong> in the mask panel to return to the built-in mask.</li>
+          </ol>
+        </section>
+
+        <section id="analysis" aria-labelledby="analysis-title">
+          <h2 id="analysis-title">Reflection analysis and rocking curves</h2>
+          <h3>Caglioti plot</h3>
+          <p>Open <strong>Caglioti plot</strong> to see the current radial FWHM <var>H</var> against 2θ. Each marker corresponds to a reflected plane or ring on the detector. The curve uses <span class="manual-math"><var>H</var>² = <var>U</var> tan² θ + <var>V</var> tan θ + <var>W</var></span>. This model has <var>V</var> = 0. The size term contributes to <var>U</var> and <var>W</var>, microstrain contributes to <var>U</var>, and the baseline contributes to <var>W</var>.</p>
+          <p>Choose a layer and select an <var>hkl</var> in the integrated intensity table. The table gives the expected photons on active pixels, <var>d</var> spacing, and radial width. For crystals it shows the angular width before projection and the projected center and spot dimensions in pixels. <strong>Beam on the lattice planes</strong> shows the incident beam, plane, and Bragg direction in cross-section, with their angles.</p>
+          <h3>Rocking curve</h3>
+          <ol>
+            <li>In <strong>Single crystal</strong> mode, open <strong>Rocking curve</strong> after a spot reaches the detector.</li>
+            <li>Choose its <strong>Bragg spot</strong>, the rotation axis, and the positive scan half-range. <strong>Across the Bragg condition</strong> rotates through the selected reflection’s Bragg condition. Lab X and Lab Y scan about fixed laboratory axes.</li>
+            <li>The graph integrates that reflection’s photons on active pixels from the negative to the positive scan limit. Zero is the orientation set in the main simulator. The peak marker and FWHM describe the curve around its maximum.</li>
+            <li>Drag <strong>Inspect angle</strong> to see the matching 2D frame at a fixed log scale. The scan rotates the main crystal while the substrates keep their configured orientations. A gap or detector edge can distort the curve and its measured width.</li>
+          </ol>
+        </section>
+
+        <section id="photon-budget" aria-labelledby="budget-title">
+          <h2 id="budget-title">Photon budget</h2>
+          <p>Start with the incident flux multiplied by the frame count. Follow the reported photons through the sample and stack to see which part of the model is limiting the detector signal.</p>
+          <dl class="manual-definitions">
+            <div><dt>Generated and leaving sample or stack</dt><dd>Generated photons are the modeled Bragg yield inside the layers. Leaving photons survived reabsorption in those layers. The Bragg yield percentage is the fraction of the incident photons that leaves as Bragg diffraction.</dd></div>
+            <div><dt>Bragg on detector</dt><dd>Expected Bragg photons that reach active pixels after projection, detector efficiency, and masking. This is the quantity integrated by the reflection tables.</dd></div>
+            <div><dt>Direct beam, diffuse background, and PXS spot</dt><dd>The individual readouts give expected counts on active pixels. In Photon counts, <strong>Total on active pixels (draw)</strong> is a realization of the combined mean from those terms and Bragg diffraction.</dd></div>
+            <div><dt>Lost to mask and transmission</dt><dd>Lost to mask counts projected photons excluded by detector gaps and the pixel mask. The transmission panel describes the direct beam through the main sample or stack, and the share of generated Bragg photons reabsorbed in the layers.</dd></div>
+          </dl>
+          <p>The calculation uses a kinematic, single-scattering model. Strong extinction, multiple diffraction, and differences in measured alignment or background can change the experimental counts. The simulator’s <strong>Model notes</strong> describe the assumptions and link to the underlying methods.</p>
+        </section>
+
+        <section id="troubleshooting" aria-labelledby="troubleshooting-title">
+          <h2 id="troubleshooting-title">Troubleshooting</h2>
+          <dl class="manual-definitions">
+            <div><dt>Calculated frame stays dark</dt><dd>Check incident flux, sample thickness, and packing. Use <strong>Expected</strong> to inspect the modeled signal. In a short exposure, a Poisson draw can contain very few photons even with a nonzero mean.</dd></div>
+            <div><dt>Crystal has no spot in the frame</dt><dd>Use <strong>Align a spot</strong> or adjust the orientation. For an aligned crystal, also check whether the arm angle, distance, or mask excludes the projected spot.</dd></div>
+            <div><dt>Ring is hard to see</dt><dd>Check which layer and reflection is selected. Inspect the suggested <strong>2D visibility</strong> exposure at your display binning, and adjust the log color scale or contrast to make the ring easier to see.</dd></div>
+            <div><dt>Visibility planner has no estimate</dt><dd>Choose a main-sample reflection with counts on active pixels. Try smaller bins if no fully active bin crosses the ring. A very high coverage target can exceed the exposure limit.</dd></div>
+            <div><dt>Custom structure gives a validation message</dt><dd>Check the spacing and angles required by the selected space-group setting. Review its origin, site fractions, occupancy, and <var>B</var><sub>iso</sub>. At least one valid occupied site is needed.</dd></div>
+            <div><dt>Mask imports with the wrong pattern</dt><dd>Check that the array is 1,614 rows by 1,030 columns in detector order, then check which values indicate bad pixels. If a previous file is still active, remove it before trying a replacement.</dd></div>
+          </dl>
+        </section>
+      </article>
+    </div>
+  </main>
+</body>
+</html>

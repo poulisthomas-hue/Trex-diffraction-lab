@@ -1,0 +1,896 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f6f5">
+  <meta name="description" content="Explore powder diffraction rings and single-crystal Bragg spots on the TREX PSI JUNGFRAU 1.5M detector.">
+  <title>TREX Diffraction Lab</title>
+  <link rel="icon" type="image/png" href="./trex-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" aria-label="TREX Diffraction Lab home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="8.5"/><circle cx="16" cy="16" r="3"/><path d="M16 3.5v7.5m0 10v7.5M3.5 16H11m10 0h7.5"/></svg>
+        </span>
+        <span><strong>TREX</strong> <span class="brand-divider"></span> Diffraction Lab</span>
+      </a>
+      <nav class="topbar-actions" aria-label="Simulator resources">
+        <a href="./reference.html" class="button button-quiet" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v15M3 5h5a4 4 0 0 1 4 2 4 4 0 0 1 4-2h5v13h-5a5 5 0 0 0-4 2 5 5 0 0 0-4-2H3z"/></svg>
+          Atomic data
+        </a>
+        <button id="notes-open" class="button button-quiet" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>
+          Model notes
+        </button>
+        <a href="./manual.html" class="button button-outline" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6zM14 3v4h4M9 11h6m-6 4h6"/></svg>
+          Manual
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">X-ray diffraction simulator</h1>
+      <p>Explore powder rings and single-crystal Bragg spots on the TREX detector.</p>
+    </section>
+
+    <dl class="instruments" aria-label="Instrument specifications">
+      <div class="instrument">
+        <span class="instrument-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 9h14M5 15h14m-7-12v18"/></svg></span>
+        <div><dt>Detector</dt><dd>PSI JUNGFRAU 1.5M</dd></div>
+      </div>
+      <div class="instrument">
+        <span class="instrument-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 12c2.5 0 2.5-5 5-5s2.5 10 5 10 2.5-10 5-10 2.5 5 5 5"/></svg></span>
+        <div><dt>Cu Kα wavelength</dt><dd>1.5421 <span>Å</span></dd></div>
+      </div>
+      <div class="instrument">
+        <span class="instrument-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 2-3 8h5l-2 6 7-9h-5l1-5M5 14l-2 2m7 4-2 2m-3-3-2 2"/></svg></span>
+        <div><dt id="source-flux-label">X-ray tube flux</dt><dd><strong id="source-flux">1,531</strong> <span>photons / 1 ms</span></dd></div>
+      </div>
+      <div class="instrument">
+        <span class="instrument-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></span>
+        <div><dt>Pixel pitch / sensor</dt><dd>75 <span>µm</span> <span class="bidot">·</span> 320 <span>µm Si</span></dd></div>
+      </div>
+    </dl>
+
+    <div class="workspace">
+      <aside class="panel settings" aria-labelledby="settings-title">
+        <header class="panel-heading settings-heading">
+          <h2 id="settings-title">Simulation settings</h2>
+          <button id="reset" type="button" class="button button-quiet button-small">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 1.8 6M4 4v7h7"/></svg>
+            Reset
+          </button>
+        </header>
+
+        <form id="settings-form" autocomplete="off">
+          <section class="settings-section source-section">
+            <div class="section-actions">
+              <h3>X-ray source</h3>
+              <button id="calibration-open" type="button" class="button button-link button-small" aria-haspopup="dialog">Tube calibration</button>
+            </div>
+            <div class="segmented sample-switch" role="group" aria-label="X-ray source">
+              <label><input type="radio" name="source" value="tube" checked><span class="source-option">X-ray tube<small>Nominal 1,531 photons/ms</small></span></label>
+              <label><input type="radio" name="source" value="pxs"><span class="source-option">PXS<small>Nominal 220 photons/ms</small></span></label>
+            </div>
+            <div class="flux-settings profile-settings">
+              <label class="field"><span class="field-label">Incident flux <span>(photons/ms)</span></span><input name="flux" type="number" min="0" max="1000000" step="any" required value="1531"></label>
+              <button type="button" class="button button-link button-small" id="reset-flux" disabled>Use nominal</button>
+            </div>
+            <div class="profile-settings">
+              <label class="field"><span class="field-label"><strong id="background-scale-label">Tube background scale</strong> <span>(×)</span></span><input name="backgroundScale" type="number" min="0" max="100" step="any" required value="1" aria-describedby="background-scale-hint"></label>
+              <p class="hint" id="background-scale-hint">1× is about 4.8 diffuse photons per 1 ms frame at the nominal flux and centered 86 mm pose. Set to 0 to disable it.</p>
+              <button id="pxs-reference-pose" type="button" class="button button-link button-small" hidden>Use PXS reference pose</button>
+            </div>
+          </section>
+
+          <section class="settings-section material-section">
+            <h3>Sample</h3>
+            <div class="segmented sample-switch" role="group" aria-label="Sample type">
+              <label><input type="radio" name="mode" value="powder" checked><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg>Powder</span></label>
+              <label><input type="radio" name="mode" value="single"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 7.5 5v8L12 21l-7.5-5V8L12 3Zm0 18v-8m7.5-5-7.5 5-7.5-5"/></svg>Single crystal</span></label>
+            </div>
+            <label class="field material-field">
+              <span class="field-label">Material</span>
+              <span class="select-wrap">
+                <select name="material" id="material"></select>
+              </span>
+            </label>
+            <div class="structure-summary">
+              <div><p id="material-group"></p><p id="material-sites"></p></div>
+              <button type="button" id="structure-open" class="button button-outline button-small">View structure</button>
+            </div>
+            <div class="field-row three lengths">
+              <label class="field"><span class="field-label"><i>a</i> <span>(Å)</span></span><input name="a" type="number" min="0.5" max="40" step="any" required value="4.156826"></label>
+              <label class="field"><span class="field-label"><i>b</i> <span>(Å)</span></span><input name="b" type="number" min="0.5" max="40" step="any" required value="4.156826"></label>
+              <label class="field"><span class="field-label"><i>c</i> <span>(Å)</span></span><input name="c" type="number" min="0.5" max="40" step="any" required value="4.156826"></label>
+            </div>
+            <details class="extra">
+              <summary>Cell angles <span id="cell-angle-summary" class="detail-value">90° / 90° / 90°</span></summary>
+              <div class="field-row three detail-fields">
+                <label class="field"><span class="field-label">α <span>(°)</span></span><input name="alpha" type="number" min="20" max="160" step="0.01" required value="90"></label>
+                <label class="field"><span class="field-label">β <span>(°)</span></span><input name="beta" type="number" min="20" max="160" step="0.01" required value="90"></label>
+                <label class="field"><span class="field-label">γ <span>(°)</span></span><input name="gamma" type="number" min="20" max="160" step="0.01" required value="90"></label>
+              </div>
+            </details>
+            <div id="powder-controls" class="profile-settings">
+              <label class="field"><span class="field-label">Instrument FWHM <span>(° in 2θ)</span></span><input name="powderWidth" type="number" min="0" max="6" step="0.01" required value="0.16"></label>
+              <details class="extra">
+                <summary>Preferred orientation <span id="texture-summary" class="detail-value">Random</span></summary>
+                <div class="field-row two detail-fields">
+                  <label class="field"><span class="field-label">March–Dollase <i>r</i></span><input name="textureRatio" type="number" min="0.4" max="2.5" step="0.01" required value="1"></label>
+                  <div class="field-note">1 = random powder</div>
+                </div>
+                <div class="field-row three detail-fields" role="group" aria-label="Preferred plane">
+                  <label class="field"><span class="field-label">Plane <i>h</i></span><input name="textureH" type="number" min="-40" max="40" step="1" required value="0"></label>
+                  <label class="field"><span class="field-label">Plane <i>k</i></span><input name="textureK" type="number" min="-40" max="40" step="1" required value="0"></label>
+                  <label class="field"><span class="field-label">Plane <i>l</i></span><input name="textureL" type="number" min="-40" max="40" step="1" required value="1"></label>
+                </div>
+                <div class="field-row two detail-fields" role="group" aria-label="Texture axis">
+                  <label class="field"><span class="field-label">Axis tilt <span>(°)</span></span><input name="textureTilt" type="number" min="0" max="180" step="0.1" required value="45"></label>
+                  <label class="field"><span class="field-label">Axis azimuth <span>(°)</span></span><input name="textureAzimuth" type="number" min="-360" max="360" step="0.1" required value="0"></label>
+                </div>
+                <p class="hint">Axis tilt is measured from the beam. Values of <i>r</i> away from 1 redistribute intensity along and between rings.</p>
+              </details>
+            </div>
+            <div id="single-controls" class="profile-settings" hidden>
+              <div class="subheading"><h4>Crystal orientation</h4><button id="align" class="button button-link button-small" type="button">Align a spot</button></div>
+              <div class="orientation-fields">
+                <fieldset>
+                  <legend>Lab axes</legend>
+                  <div class="field-row three">
+                    <label class="field"><span class="field-label">X <span>(°)</span></span><input name="rx" type="number" min="-360" max="360" step="any" required value="12.29"></label>
+                    <label class="field"><span class="field-label">Y <span>(°)</span></span><input name="ry" type="number" min="-360" max="360" step="any" required value="-29.03"></label>
+                    <label class="field"><span class="field-label">Z <span>(°)</span></span><input name="rz" type="number" min="-360" max="360" step="any" required value="25.14"></label>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend>Goniometer angles</legend>
+                  <div class="field-row three">
+                    <label class="field"><span class="field-label">ω <span>(°)</span></span><input name="omega" type="number" aria-label="Omega (degrees)" min="-360" max="360" step="any" required></label>
+                    <label class="field"><span class="field-label">χ <span>(°)</span></span><input name="chi" type="number" aria-label="Chi (degrees)" min="-360" max="360" step="any" required></label>
+                    <label class="field"><span class="field-label">φ <span>(°)</span></span><input name="phi" type="number" aria-label="Phi (degrees)" min="-360" max="360" step="any" required></label>
+                  </div>
+                </fieldset>
+                <p class="hint">Edit either row. The other updates to describe the same orientation.</p>
+              </div>
+              <div class="field-row two profile-settings">
+                <label class="field"><span class="field-label">Mosaic FWHM <span>(°)</span></span><input name="mosaic" type="number" min="0.02" max="12" step="0.01" required value="0.45"></label>
+                <label class="field"><span class="field-label">Detector blur <span>(px FWHM)</span></span><input name="spotWidth" type="number" min="1.5" max="60" step="0.1" required value="6"></label>
+              </div>
+              <p id="align-message" class="field-message" role="status" hidden></p>
+            </div>
+            <details class="extra" id="broadening-details">
+              <summary id="broadening-title">Ring broadening</summary>
+              <div class="field-row two detail-fields">
+                <label class="field"><span class="field-label" id="domain-label">Crystallite size <span>(nm)</span></span><input name="domainSize" type="number" min="0" max="1000000" step="any" required value="0" aria-describedby="domain-hint"></label>
+                <label class="field"><span class="field-label">Microstrain <span>(%)</span></span><input name="microstrain" type="number" min="0" max="5" step="any" required value="0"></label>
+                <label class="field"><span class="field-label">Beam divergence <span>(° FWHM)</span></span><input name="divergence" type="number" min="0" max="12" step="any" required value="0"></label>
+                <label class="field" id="footprint-control" hidden><span class="field-label">Beam footprint <span>(µm FWHM)</span></span><input name="footprint" type="number" min="0" max="20000" step="any" required value="0"></label>
+              </div>
+              <p id="domain-hint" class="hint">Size is the coherent diffracting length. A size of 0 omits size broadening.</p>
+            </details>
+          </section>
+
+          <section class="settings-section geometry-section">
+            <h3>Detector geometry</h3>
+            <div class="field-row two">
+              <label class="field"><span class="field-label">Distance <span>(mm)</span></span><input name="distance" type="number" min="20" max="500" step="0.1" required value="86"></label>
+              <label class="field"><span class="field-label">Relative arm angle <span>(°)</span></span><input name="arm" type="number" min="-120" max="120" step="0.1" required value="0" aria-describedby="arm-reference"></label>
+            </div>
+            <p id="arm-reference" class="hint">0° is the centered 37° tube run pose. +14° and +17° match the runs labeled 23° and 20°.</p>
+            <div class="arm-readout" aria-label="Detector tilt and edge positions">
+              <dl class="arm-angles">
+                <div><dt>Yaw from arm rotation</dt><dd id="arm-yaw">—</dd></div>
+                <div><dt>Face normal to beam</dt><dd id="face-angle">—</dd></div>
+              </dl>
+              <p class="edge-axis">Position along the beam from the sample</p>
+              <dl class="edge-positions">
+                <div><dt>Left edge <small>col 0 side</small></dt><dd id="detector-left">—</dd></div>
+                <div><dt>Right edge <small>col 1029 side</small></dt><dd id="detector-right">—</dd></div>
+              </dl>
+              <p id="edge-summary" class="hint"></p>
+            </div>
+            <details class="extra">
+              <summary>Additional face tilt <span id="tilt-summary" class="detail-value">0° / 0° / 0°</span></summary>
+              <div class="field-row three detail-fields">
+                <label class="field"><span class="field-label">Pitch <span>(°)</span></span><input name="detPitch" type="number" min="-45" max="45" step="any" required value="0"></label>
+                <label class="field"><span class="field-label">Yaw <span>(°)</span></span><input name="detYaw" type="number" min="-45" max="45" step="any" required value="0"></label>
+                <label class="field"><span class="field-label">Roll <span>(°)</span></span><input name="detRoll" type="number" min="-180" max="180" step="any" required value="0"></label>
+              </div>
+              <p class="hint">These angles are relative to the arm. Pitch tips the top and bottom, yaw tips the left and right sides, and roll turns the face in its plane.</p>
+            </details>
+            <details class="extra">
+              <summary>Arm-axis pixel <span id="axis-summary" class="detail-value">496, 970</span></summary>
+              <div class="field-row two detail-fields">
+                <label class="field"><span class="field-label">Column <span>(px)</span></span><input name="centerX" type="number" min="-1030" max="2060" step="0.1" required value="496"></label>
+                <label class="field"><span class="field-label">Row <span>(px)</span></span><input name="centerY" type="number" min="-1614" max="3228" step="0.1" required value="970"></label>
+              </div>
+              <p class="hint">Pixel on the detector arm axis. At 0° it coincides with the incident beam.</p>
+            </details>
+          </section>
+
+          <section class="settings-section attenuation-section" aria-labelledby="attenuation-title">
+            <div class="subheading">
+              <h3 id="attenuation-title">Sample thickness and absorption</h3>
+              <a class="button button-link button-small" href="./reference.html#attenuation" target="_blank" rel="noopener">Atomic data</a>
+            </div>
+            <div class="field-row two">
+              <label class="field">
+                <span class="field-label">Thickness <span>(µm)</span></span>
+                <input name="thickness" type="number" min="0" step="any" required value="10">
+              </label>
+              <label class="field">
+                <span class="field-label">Absorption μ</span>
+                <span class="select-wrap"><select name="attenuationMode"><option value="auto" selected>From structure</option><option value="manual">Manual</option></select></span>
+              </label>
+            </div>
+            <label class="field profile-settings" id="manual-attenuation" hidden>
+              <span class="field-label">Effective absorption μ <span>(mm⁻¹)</span></span>
+              <input name="manualMu" type="number" min="0" step="any" required placeholder="e.g. 15">
+            </label>
+            <dl class="attenuation-values" id="auto-attenuation">
+              <div><dt>Photoelectric μ</dt><dd id="sample-mu">—</dd></div>
+              <div><dt>Crystal density</dt><dd id="sample-density">—</dd></div>
+            </dl>
+            <details class="extra" id="attenuation-details">
+              <summary>Density and element coefficients</summary>
+              <div class="field detail-fields">
+                <label class="field"><span class="field-label">Packing fraction <span>(%)</span></span>
+                  <input name="packing" type="number" min="0" max="100" step="any" required value="100">
+                </label>
+                <p class="hint">Scales the crystal density. Use 100% for a fully dense sample.</p>
+              </div>
+              <dl class="attenuation-values">
+                <div><dt>Effective density</dt><dd id="bulk-density">—</dd></div>
+                <div id="mixture-coefficient"><dt>Mixture μ/ρ</dt><dd id="sample-mass-coefficient">—</dd></div>
+              </dl>
+              <div class="element-overrides" id="element-coefficients" hidden>
+                <h4>Elemental absorption μ/ρ <span>(cm²/g)</span></h4>
+                <div class="field-row two" id="element-fields"></div>
+                <p class="hint">Blank fields use the tabulated photoelectric coefficients.</p>
+              </div>
+            </details>
+          </section>
+
+          <section class="settings-section substrate-section" aria-labelledby="substrates-heading">
+            <div class="section-actions">
+              <h3 id="substrates-heading">Substrates</h3>
+              <button type="button" id="substrate-add" class="button button-outline button-small">Add substrate</button>
+            </div>
+            <p class="hint">The beam reaches the main sample first, then the layers in the order shown.</p>
+            <div id="substrate-list"></div>
+          </section>
+
+          <section class="settings-section exposure-section">
+            <h3>Exposure</h3>
+            <div class="field-row two">
+              <label class="field"><span class="field-label">Frames <span>(1 ms each)</span></span><input name="frames" type="number" min="1" step="1" required value="1" aria-describedby="exposure-hint"></label>
+              <label class="field"><span class="field-label">Seconds <span>(s)</span></span><input name="seconds" type="number" min="0.001" step="0.001" required value="0.001" aria-describedby="exposure-hint"></label>
+            </div>
+            <p class="hint" id="exposure-hint">The detector image sums 1 ms frames. 1 second = 1,000 frames.</p>
+            <div class="field exposure-yield"><span class="field-label" id="bragg-yield-label">Bragg yield</span><output id="bragg-yield" aria-labelledby="bragg-yield-label">—</output></div>
+            <p class="hint">Calculated share of incident photons leaving the sample or stack as Bragg diffraction.</p>
+          </section>
+
+          <section class="settings-section mask-section">
+            <details id="mask-details" class="extra">
+              <summary>Pixel mask <span class="detail-value" id="mask-state">TREX built-in</span></summary>
+              <p class="hint" id="mask-description">Module gaps, chip borders, and persistent missing pixels from the TREX mask.</p>
+              <label class="field profile-settings">
+                <span class="field-label">Additional mask convention</span>
+                <span class="select-wrap"><select id="mask-convention"><option value="nonzero">Nonzero pixels are masked</option><option value="zero">Zero pixels are masked</option></select></span>
+              </label>
+              <div class="mask-actions">
+                <label class="button button-outline button-small upload-label">
+                  <input id="mask-file" type="file" accept=".npy,.npz,.png">
+                  Load mask
+                </label>
+                <button type="button" class="button button-link button-small" id="mask-clear" hidden>Remove</button>
+              </div>
+              <p id="mask-message" class="field-message" role="status">.npy, .npz or PNG · 1,614 rows × 1,030 columns</p>
+            </details>
+          </section>
+
+          <section class="settings-section thickness-planner signal-info" aria-labelledby="ideal-thickness-title">
+            <h3 id="ideal-thickness-title">Ideal thickness</h3>
+            <div class="planning-controls">
+              <label class="field" for="thickness-angle">
+                <span class="field-label">Diffraction angle 2θ <span>(°)</span></span>
+                <input id="thickness-angle" type="number" min="0" max="180" step="any" placeholder="Enter angle">
+              </label>
+              <button type="button" class="button button-outline button-small" id="use-reflection-angle" disabled>Use reflection angle</button>
+            </div>
+            <dl>
+              <div><dt>Sample μ</dt><dd id="thickness-mu">—</dd></div>
+              <div><dt>Optimum</dt><dd><output id="ideal-thickness" for="thickness-angle">—</output></dd></div>
+            </dl>
+            <p class="hint" id="thickness-hint">The beam enters a flat sample at normal incidence and diffraction exits the rear face.</p>
+            <button type="button" class="button button-outline button-small planning-action" id="apply-thickness" disabled>Use thickness</button>
+          </section>
+        </form>
+      </aside>
+
+      <section class="panel results" aria-labelledby="frame-title">
+        <header class="panel-heading result-heading">
+          <div>
+            <h2 id="frame-title">Detector frame</h2>
+            <p>1,030 × 1,614 pixels <span>·</span> <span id="pattern-title">LaB₆ powder</span><span id="substrate-pattern"></span></p>
+          </div>
+          <div class="result-actions">
+            <button type="button" id="reflection-open" class="button button-outline" aria-haspopup="dialog" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v15h16M7 15l4-6 4 4 5-7"/><circle cx="11" cy="9" r="1.2"/></svg>
+              Caglioti plot
+            </button>
+            <button type="button" id="rock-open" class="button button-outline" disabled hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18M4 16c5 0 5-11 8-11s3 11 8 11"/></svg>
+              Rocking curve
+            </button>
+            <button type="button" id="export" class="button button-outline" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>
+              Export PNG
+            </button>
+          </div>
+        </header>
+
+        <div class="view-toolbar">
+          <div class="segmented view-switch" role="group" aria-label="Detector signal">
+            <label><input type="radio" name="view" value="expected" checked><span>Expected</span></label>
+            <label><input type="radio" name="view" value="counts"><span>Photon counts</span></label>
+          </div>
+          <button type="button" class="button button-link button-small" id="resample" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 1.8 6M4 4v7h7"/></svg>Resample
+          </button>
+          <div class="view-options">
+            <label class="field scale-field">
+              <span>Binning</span>
+              <span class="select-wrap"><select id="detector-binning"><option value="1">Native</option><option value="4">4 × 4</option><option value="8" selected>8 × 8</option></select></span>
+            </label>
+            <label class="field scale-field">
+              <span>Scale</span>
+              <span class="select-wrap"><select id="scale"><option value="log">Log</option><option value="linear">Linear</option></select></span>
+            </label>
+            <label class="field scale-field">
+              <span>Orientation</span>
+              <span class="select-wrap"><select id="detector-view"><option value="native">Detector order</option><option value="rotated">Rotated 180°</option></select></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="analysis-layout">
+          <figure class="detector-pane">
+            <div class="plot">
+              <div class="plot-workspace" id="detector-workspace">
+                <div class="row-axis" aria-hidden="true">
+                  <span class="row-label">Row (px)</span>
+                  <span class="axis-tick" style="--pos:0%">0</span>
+                  <span class="axis-tick" style="--pos:24.8%">400</span>
+                  <span class="axis-tick" style="--pos:49.6%">800</span>
+                  <span class="axis-tick" style="--pos:74.4%">1200</span>
+                  <span class="axis-tick" style="--pos:100%">1613</span>
+                </div>
+                <div id="image-area" class="image-area" tabindex="0" role="img" aria-label="Simulated detector frame. Use the arrow keys to inspect pixels." aria-describedby="pixel-readout">
+                  <canvas id="frame" width="1030" height="1614" aria-hidden="true"></canvas>
+                  <div id="beam-guide" class="beam-guide" hidden aria-hidden="true"></div>
+                  <div id="pixel-guide" class="pixel-guide" hidden aria-hidden="true"></div>
+                </div>
+                <div class="column-axis" aria-hidden="true">
+                  <span class="axis-tick" style="--pos:0%">0</span>
+                  <span class="axis-tick" style="--pos:24.9%">256</span>
+                  <span class="axis-tick" style="--pos:49.8%">512</span>
+                  <span class="axis-tick" style="--pos:74.6%">768</span>
+                  <span class="axis-tick" style="--pos:100%">1029</span>
+                  <span class="column-label">Column (px)</span>
+                </div>
+                <div class="module-axis" aria-hidden="true">
+                  <span style="--pos:15.8%" title="Module 1">M1</span>
+                  <span style="--pos:50%" title="Module 2">M2</span>
+                  <span style="--pos:84.2%" title="Module 3">M3</span>
+                </div>
+              </div>
+              <p class="plot-message" id="plot-message" role="status" hidden></p>
+            </div>
+            <figcaption class="readout" id="pixel-readout">Point at the frame to inspect a pixel.</figcaption>
+          </figure>
+
+          <aside class="results-side" aria-label="Detector frame analysis">
+            <section class="view-info color-info">
+              <h3>Pixel intensity</h3>
+              <div class="color-ramp" aria-hidden="true"></div>
+              <div class="color-ticks"><span>0</span><span id="scale-mid">—</span><span id="scale-max">—</span></div>
+              <p class="hint" id="intensity-unit">Expected photons per pixel</p>
+              <div class="contrast-control">
+                <label for="contrast">Contrast</label>
+                <output for="contrast" id="contrast-value">×1</output>
+                <input type="range" id="contrast" min="-7" max="6" step="0.1" value="0" aria-valuetext="×1 brightness gain">
+              </div>
+            </section>
+
+            <section class="view-info signal-info visibility-planner" aria-labelledby="visibility-title">
+              <h3 id="visibility-title">2D visibility</h3>
+              <label class="field" for="detection-reflection">
+                <span class="field-label">Main-sample reflection</span>
+                <span class="select-wrap"><select id="detection-reflection" disabled><option>No active reflections</option></select></span>
+              </label>
+              <dl>
+                <div><dt id="local-contrast-label">Median local contrast</dt><dd id="local-contrast">—</dd></div>
+                <div id="ring-coverage-row"><dt>Ring coverage at 5× noise</dt><dd id="visible-ring-coverage">—</dd></div>
+              </dl>
+              <p class="hint" id="local-visibility-hint">Contrast uses counting noise in the current detector binning.</p>
+              <label class="field" id="target-coverage-field" for="target-ring-coverage">
+                <span class="field-label">Target ring coverage <span>(%)</span></span>
+                <input id="target-ring-coverage" type="number" min="0" max="100" step="any" required value="50">
+              </label>
+              <dl><div class="planning-result"><dt>Suggested exposure</dt><dd><output id="required-exposure" for="target-ring-coverage detector-binning">—</output></dd></div></dl>
+              <p id="target-visibility-message" class="field-message" hidden></p>
+              <button type="button" class="button button-outline button-small planning-action" id="apply-exposure" disabled>Use exposure</button>
+              <details class="extra">
+                <summary>Reflection statistics</summary>
+                <dl>
+                  <div class="planning-result"><dt>Statistical detectability</dt><dd id="detectability-value">—</dd></div>
+                  <div><dt>Signal <span>(photons)</span></dt><dd id="detection-signal">—</dd></div>
+                  <div><dt>Background <span>(photons)</span></dt><dd id="detection-background">—</dd></div>
+                </dl>
+                <p class="hint" id="detection-hint">Chance of detection within a 3σ footprint at a 0.135% false-positive limit.</p>
+                <dl>
+                  <div class="planning-result"><dt>Relative peak visibility</dt><dd id="peak-visibility">—</dd></div>
+                  <div><dt>Peak signal <span>(photons/px)</span></dt><dd id="pixel-signal">—</dd></div>
+                  <div><dt>Local background <span>(photons/px)</span></dt><dd id="pixel-background">—</dd></div>
+                </dl>
+                <p class="hint" id="visibility-hint">Peak signal divided by local background on the same brightest active pixel.</p>
+              </details>
+            </section>
+
+            <section class="view-info signal-info">
+              <h3>Photon budget</h3>
+              <dl>
+                <div><dt>Incident</dt><dd id="incident">—</dd></div>
+                <div><dt>Bragg photons generated</dt><dd id="diffraction">—</dd></div>
+                <div><dt id="bragg-escaped-label">Bragg photons leaving sample</dt><dd id="bragg-escaped">—</dd></div>
+                <div><dt>Bragg on detector <span>(mean)</span></dt><dd id="bragg-recorded">—</dd></div>
+                <div><dt>Direct beam on detector <span>(mean)</span></dt><dd id="beam-recorded">—</dd></div>
+                <div><dt id="background-recorded-label">Tube background <span>(mean)</span></dt><dd id="background-recorded">—</dd></div>
+                <div id="spurious-spot-row" hidden><dt>PXS spurious spot <span>(mean)</span></dt><dd id="spurious-spot-recorded">—</dd></div>
+                <div><dt id="recorded-label">Total on active pixels</dt><dd id="recorded">—</dd></div>
+                <div><dt>Lost to mask <span>(mean)</span></dt><dd id="mask-loss">—</dd></div>
+              </dl>
+            </section>
+
+            <section class="view-info signal-info substrate-info" id="substrate-results" aria-labelledby="substrates-results-heading" hidden>
+              <h3 id="substrates-results-heading">Substrate absorption</h3>
+              <p class="hint">Mean photons for this exposure</p>
+              <div id="substrate-readouts"></div>
+            </section>
+
+            <section class="view-info signal-info transmission-info">
+              <h3 id="transmission-heading">Sample transmission</h3>
+              <dl>
+                <div><dt>Direct beam transmitted</dt><dd id="direct-transmission">—</dd></div>
+                <div><dt>Direct beam lost</dt><dd id="direct-loss">—</dd></div>
+                <div><dt>Bragg photons reabsorbed</dt><dd id="bragg-loss">—</dd></div>
+              </dl>
+            </section>
+
+            <section class="view-info reflection-info">
+              <div class="reflection-heading"><h3 id="reflection-title">Powder rings</h3><span id="reflection-count" class="count" aria-label="Visible reflection count">—</span></div>
+              <label class="field reflection-layer-field" id="reflection-layer-field" hidden>
+                <span class="field-label">Reflection layer</span>
+                <span class="select-wrap"><select id="reflection-layer"></select></span>
+              </label>
+              <div class="reflection-scroll" id="reflection-scroll" tabindex="0">
+                <table aria-labelledby="reflection-title">
+                  <thead><tr><th scope="col"><i>hkl</i><span class="spot-position" id="reflection-position-heading" hidden>(x, y) px</span></th><th scope="col">2θ</th><th scope="col" title="Expected photons integrated over active pixels">Photons</th><th scope="col" id="reflection-width">FWHM (°)</th></tr></thead>
+                  <tbody id="reflections"></tbody>
+                </table>
+              </div>
+              <p id="reflection-units" class="hint" hidden>Integrated mean photons on active pixels.</p>
+              <p id="projection-readout" class="hint" hidden></p>
+              <p id="reflection-empty" class="hint" hidden></p>
+            </section>
+
+            <section class="view-info mask-info">
+              <div><span class="gap-symbol" aria-hidden="true"></span><span id="mask-legend">Masked pixels</span><span class="mask-percentage" id="mask-percentage">—</span></div>
+              <label class="beam-toggle"><input type="checkbox" id="show-beam" checked> Show direct-beam marker</label>
+              <p id="beam-position" class="hint">—</p>
+              <p id="beam-width" class="hint" title="Column × row FWHM" hidden></p>
+            </section>
+          </aside>
+        </div>
+        <footer class="result-footer">
+          <span id="simulation-status" role="status"><span class="status-dot"></span><span id="status-text">Calculating diffraction</span></span>
+          <span id="geometry-summary">—</span>
+        </footer>
+      </section>
+    </div>
+  </main>
+
+  <template id="substrate-template">
+    <fieldset class="substrate-card" data-substrate>
+      <legend data-layer-title></legend>
+      <div class="substrate-order">
+        <button type="button" class="button button-small button-link" data-layer-action="up">Up</button>
+        <button type="button" class="button button-small button-link" data-layer-action="down">Down</button>
+        <button type="button" class="button button-small button-link" data-layer-action="remove">Remove</button>
+      </div>
+      <label class="field">
+        <span class="field-label">Substrate material</span>
+        <span class="select-wrap"><select data-layer-field="material"></select></span>
+      </label>
+      <label class="field profile-settings">
+        <span class="field-label">Substrate diffraction type</span>
+        <span class="select-wrap"><select data-layer-field="mode"><option value="powder">Powder</option><option value="single">Single crystal</option><option value="absorber">Absorption only</option></select></span>
+      </label>
+      <div class="field-row two profile-settings">
+        <label class="field">
+          <span class="field-label">Thickness <span>(µm)</span></span>
+          <input type="number" min="0" step="any" required data-layer-field="thickness">
+        </label>
+        <label class="field">
+          <span class="field-label">Absorption μ</span>
+          <span class="select-wrap"><select data-layer-field="attenuationMode"><option value="auto">From material</option><option value="manual">Manual</option></select></span>
+        </label>
+      </div>
+      <label class="field profile-settings" data-layer-manual hidden>
+        <span class="field-label">Linear absorption μ <span>(mm⁻¹)</span></span>
+        <input type="number" min="0" step="any" required data-layer-field="manualMu" placeholder="e.g. 7">
+      </label>
+      <details class="extra" data-layer-crystal hidden>
+        <summary>Diffraction settings</summary>
+        <label class="field detail-fields"><span class="field-label">Packing <span>(%)</span></span><input type="number" min="0" max="100" step="any" value="100" required data-layer-field="packing"></label>
+        <div data-layer-single hidden>
+          <div class="field-row three detail-fields" role="group" aria-label="Substrate orientation in lab axes">
+            <label class="field"><span class="field-label">X <span>(°)</span></span><input type="number" min="-360" max="360" step="any" value="0" required data-layer-field="rx"></label>
+            <label class="field"><span class="field-label">Y <span>(°)</span></span><input type="number" min="-360" max="360" step="any" value="0" required data-layer-field="ry"></label>
+            <label class="field"><span class="field-label">Z <span>(°)</span></span><input type="number" min="-360" max="360" step="any" value="0" required data-layer-field="rz"></label>
+          </div>
+          <div class="field-row two detail-fields">
+            <label class="field"><span class="field-label">Mosaic FWHM <span>(°)</span></span><input type="number" min="0.02" max="12" step="any" value="0.45" required data-layer-field="mosaic"></label>
+            <label class="field"><span class="field-label">Detector blur <span>(px FWHM)</span></span><input type="number" min="1.5" max="60" step="any" value="6" required data-layer-field="spotWidth"></label>
+          </div>
+        </div>
+        <label class="field detail-fields" data-layer-powder hidden>
+          <span class="field-label">Instrument FWHM <span>(° in 2θ)</span></span>
+          <input type="number" min="0" max="6" step="any" value="0.16" required data-layer-field="powderWidth">
+        </label>
+        <div class="field-row two detail-fields" data-layer-widths hidden>
+          <label class="field"><span class="field-label">Domain size <span>(nm)</span></span><input type="number" min="0" max="1000000" step="any" value="0" required data-layer-field="domainSize"></label>
+          <label class="field"><span class="field-label">Microstrain <span>(%)</span></span><input type="number" min="0" max="5" step="any" value="0" required data-layer-field="microstrain"></label>
+        </div>
+      </details>
+      <p class="hint" data-layer-amorphous hidden>Models absorption along the beam and diffracted rays.</p>
+    </fieldset>
+  </template>
+
+  <dialog id="structure-editor" aria-labelledby="structure-title">
+    <form id="structure-form" autocomplete="off" novalidate>
+      <header class="panel-heading">
+        <div>
+          <h2 id="structure-title">Custom lattice</h2>
+          <p id="structure-subtitle">Enter your unit cell and independent atom sites.</p>
+        </div>
+        <button type="button" class="button button-outline icon-only" id="structure-close" aria-label="Close structure editor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </header>
+
+      <div class="structure-body">
+        <section aria-labelledby="structure-cell-title">
+          <h3 id="structure-cell-title">Space group and unit cell</h3>
+          <div class="space-group-controls">
+            <label class="field">
+              <span class="field-label">Space-group setting</span>
+              <span class="select-wrap"><select id="structure-space-group"></select></span>
+            </label>
+            <label class="field" id="structure-search-field">
+              <span class="field-label">Find a space group</span>
+              <input id="structure-group-search" type="search" placeholder="Enter a number or symbol" spellcheck="false">
+            </label>
+          </div>
+          <p class="hint group-hint" id="structure-group-hint"></p>
+          <div class="field-row cell-grid">
+            <label class="field"><span class="field-label"><i>a</i> <span>(Å)</span></span><input name="a" type="number" min="0.5" max="40" step="any" required></label>
+            <label class="field"><span class="field-label"><i>b</i> <span>(Å)</span></span><input name="b" type="number" min="0.5" max="40" step="any" required></label>
+            <label class="field"><span class="field-label"><i>c</i> <span>(Å)</span></span><input name="c" type="number" min="0.5" max="40" step="any" required></label>
+            <label class="field"><span class="field-label">α <span>(°)</span></span><input name="alpha" type="number" min="20" max="160" step="any" required></label>
+            <label class="field"><span class="field-label">β <span>(°)</span></span><input name="beta" type="number" min="20" max="160" step="any" required></label>
+            <label class="field"><span class="field-label">γ <span>(°)</span></span><input name="gamma" type="number" min="20" max="160" step="any" required></label>
+          </div>
+        </section>
+
+        <section class="sites-section" aria-labelledby="atom-sites-title">
+          <div class="site-table-heading">
+            <div>
+              <h3 id="atom-sites-title">Asymmetric-unit sites</h3>
+              <p class="hint" id="site-table-hint">Enter one row per independent site. Fractional coordinates accept decimals or fractions such as 1/3.</p>
+            </div>
+            <div class="site-table-actions">
+              <a class="button button-link" href="./reference.html#displacement" target="_blank" rel="noopener"><i>B</i><sub>iso</sub> data</a>
+              <button id="add-site" type="button" class="button button-outline">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add atom site
+              </button>
+            </div>
+          </div>
+          <div class="atom-table-wrap" id="atom-table-wrap" tabindex="0" role="region" aria-label="Atom site table">
+            <table class="site-table" aria-labelledby="atom-sites-title">
+              <thead><tr>
+                <th scope="col">Label</th><th scope="col">Element</th><th scope="col"><i>x</i></th><th scope="col"><i>y</i></th><th scope="col"><i>z</i></th>
+                <th scope="col" title="Fraction of the site occupied. Use 1 for a fully occupied special position.">Occupancy</th><th scope="col"><i>B</i><sub>iso</sub> (Å²)</th><th scope="col" title="Symmetry-equivalent positions per unit cell">Multiplicity</th><th scope="col" id="site-action-heading"><span class="visually-hidden">Remove</span></th>
+              </tr></thead>
+              <tbody id="site-rows"></tbody>
+            </table>
+          </div>
+          <p class="empty-sites" id="empty-sites" hidden>Use Add atom site to enter an element and its position.</p>
+          <datalist id="atomic-elements"></datalist>
+          <p id="site-count" class="hint" aria-live="polite"></p>
+          <a id="structure-reference" target="_blank" rel="noopener" hidden></a>
+        </section>
+      </div>
+
+      <footer class="structure-footer">
+        <p id="structure-message" class="field-message" role="status"></p>
+        <div>
+          <button type="button" id="structure-cancel" class="button button-outline">Cancel</button>
+          <button type="button" id="structure-copy" class="button button-primary">Edit a copy</button>
+          <button type="submit" id="structure-apply" class="button button-primary" hidden>Apply structure</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="reflection-dialog" aria-labelledby="reflection-dialog-title">
+    <header class="panel-heading">
+      <div>
+        <h2 id="reflection-dialog-title">Reflection analysis</h2>
+        <p id="analysis-sample"></p>
+      </div>
+      <form method="dialog"><button type="submit" class="button button-outline icon-only" aria-label="Close reflection analysis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+    </header>
+    <div class="reflection-analysis">
+      <label class="field analysis-layer-field" id="analysis-layer-field" hidden>
+        <span class="field-label">Reflection layer</span>
+        <span class="select-wrap"><select id="analysis-layer"></select></span>
+      </label>
+      <div class="reflection-plots">
+        <figure class="reflection-chart-card" aria-labelledby="caglioti-heading">
+          <div class="reflection-chart-heading">
+            <h3 id="caglioti-heading">Caglioti width curve</h3>
+            <p class="width-equation"><i>H</i>² = <i>U</i> tan² θ + <i>V</i> tan θ + <i>W</i></p>
+          </div>
+          <canvas id="caglioti-chart" role="img" aria-describedby="width-context"></canvas>
+          <dl class="width-coefficients" aria-label="Calculated Caglioti coefficients in degrees squared">
+            <div><dt><i>U</i></dt><dd id="caglioti-u">—</dd></div>
+            <div><dt><i>V</i></dt><dd id="caglioti-v">—</dd></div>
+            <div><dt><i>W</i></dt><dd id="caglioti-w">—</dd></div>
+          </dl>
+          <figcaption class="hint" id="width-context"></figcaption>
+          <p class="selected-width" id="selected-width" aria-live="polite" hidden></p>
+        </figure>
+        <figure class="reflection-chart-card" id="incidence-card" aria-labelledby="incidence-heading" hidden>
+          <div class="reflection-chart-heading">
+            <h3 id="incidence-heading">Beam on the lattice planes</h3>
+            <p id="incidence-plane" class="hint"></p>
+          </div>
+          <canvas id="incidence-diagram" role="img" hidden></canvas>
+          <ul class="beam-legend" id="incidence-legend">
+            <li><span class="incident-swatch" aria-hidden="true"></span>Incoming beam</li>
+            <li><span class="bragg-swatch" aria-hidden="true"></span>Bragg direction</li>
+            <li><span class="plane-swatch" aria-hidden="true"></span>Lattice planes</li>
+          </ul>
+          <dl class="incidence-angles" id="incidence-angles">
+            <div><dt>Beam to plane</dt><dd id="beam-plane-angle">—</dd></div>
+            <div><dt>Bragg angle θ</dt><dd id="plane-bragg-angle">—</dd></div>
+            <div><dt>Bragg offset</dt><dd id="plane-offset">—</dd></div>
+          </dl>
+          <figcaption id="incidence-caption" class="hint">Cross-section in the scattering plane. Diffraction is strongest when the beam-to-plane angle matches the Bragg angle.</figcaption>
+        </figure>
+      </div>
+
+      <section class="intensity-panel" aria-labelledby="intensity-heading">
+        <div class="intensity-heading">
+          <h3 id="intensity-heading">Integrated reflection intensities</h3>
+          <span id="analysis-exposure"></span>
+        </div>
+        <p class="hint" id="analysis-description">Expected photons summed over active detector pixels for this exposure. Select an <i>hkl</i> to inspect its width and angle.<span id="analysis-position-note" hidden> Spot centers are in zero-based detector columns and rows.</span></p>
+        <p class="hint" id="analysis-empty" hidden></p>
+        <div class="intensity-scroll" id="intensity-scroll" role="region" aria-label="Reflection intensity table" tabindex="0">
+          <table aria-labelledby="intensity-heading">
+            <thead><tr>
+              <th scope="col"><i>hkl</i></th>
+              <th scope="col" id="spot-position-heading" hidden>Detector (x, y) px</th>
+              <th scope="col">2θ (°)</th>
+              <th scope="col"><i>d</i> (Å)</th>
+              <th scope="col">Radial FWHM (°)</th>
+              <th scope="col" id="spot-profile-heading">Spot FWHM (px)</th>
+              <th scope="col">Expected photons</th>
+            </tr></thead>
+            <tbody id="analysis-reflections"></tbody>
+          </table>
+        </div>
+        <nav class="intensity-pages" id="intensity-pages" aria-label="Reflection list pages" hidden>
+          <button type="button" class="button button-outline button-small" id="intensity-prev">Previous</button>
+          <span id="intensity-range"></span>
+          <button type="button" class="button button-outline button-small" id="intensity-next">Next</button>
+        </nav>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="rock-dialog" aria-labelledby="rock-title">
+    <header class="panel-heading">
+      <div>
+        <h2 id="rock-title">Rocking curve</h2>
+        <p id="rock-sample"></p>
+      </div>
+      <form method="dialog"><button type="submit" class="button button-outline icon-only" aria-label="Close rocking curve"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+    </header>
+    <div class="rock-content">
+      <p class="rock-explanation">Rotate the crystal through a Bragg condition and track one spot’s signal. At 0°, the crystal has the orientation set in the simulator.</p>
+      <div class="rock-controls">
+        <label class="field"><span class="field-label">Bragg spot</span><span class="select-wrap"><select id="rock-reflection"></select></span></label>
+        <label class="field"><span class="field-label">Rotation axis</span><span class="select-wrap"><select id="rock-axis"><option value="bragg">Across the Bragg condition</option><option value="x">Lab X · horizontal</option><option value="y">Lab Y · vertical</option></select></span></label>
+        <label class="field"><span class="field-label">Scan half-range <span>(°)</span></span><input id="rock-range" type="number" min="0.05" max="20" step="any" value="1.5" required></label>
+      </div>
+      <div class="rock-analysis">
+        <figure class="rock-plot">
+          <div class="rock-plot-title"><h3>Integrated spot signal</h3><span>Expected photons on active pixels</span></div>
+          <canvas id="rock-chart" width="640" height="300" role="img" aria-label="Expected spot photons versus rocking angle"></canvas>
+          <p class="rock-status" id="rock-status" role="status">Calculating the scan</p>
+          <dl class="rock-metrics">
+            <div><dt>Peak angle</dt><dd id="rock-peak">—</dd></div>
+            <div><dt>Rocking FWHM</dt><dd id="rock-fwhm">—</dd></div>
+          </dl>
+          <label class="rock-scrub" for="rock-cursor"><span>Inspect angle</span><output id="rock-angle" for="rock-cursor">0°</output></label>
+          <input type="range" id="rock-cursor" aria-describedby="rock-at-angle" min="0" max="120" step="1" value="60" disabled>
+          <p id="rock-at-angle" class="hint">Drag the slider to see the matching detector frame.</p>
+        </figure>
+        <figure class="rock-detector">
+          <div class="rock-detector-image">
+            <canvas id="rock-frame" width="1030" height="1614" role="img" aria-label="Simulated detector frame at the selected rocking angle"></canvas>
+            <div id="rock-marker" aria-hidden="true" hidden></div>
+          </div>
+          <figcaption class="hint" id="rock-frame-caption">2D frame · fixed log scale</figcaption>
+        </figure>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="tube-calibration" aria-labelledby="tube-calibration-title">
+    <header class="panel-heading">
+      <h2 id="tube-calibration-title">X-ray tube calibration</h2>
+      <form method="dialog"><button type="submit" class="button button-outline icon-only" aria-label="Close tube calibration"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+    </header>
+    <div class="notes-content">
+      <h3>Measured signal per 1 ms frame</h3>
+      <p>Spatial estimates use 21 summed images and 1,600 evenly spaced frames each from KDP and BaTiO₃. The direct beam was integrated in a 40-pixel radius. The diffuse rate uses valid pixels more than 115 pixels from the beam, with isolated outliers clipped, and is expressed for the full active detector area.</p>
+      <div class="calibration-table" role="region" aria-label="Measured tube photon rates" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Sample / run label</th><th scope="col">Diffuse photons</th><th scope="col">Direct-beam photons</th></tr></thead>
+          <tbody>
+            <tr><td>MOF Green · 37°, beam near center</td><td>5.9</td><td>978–980</td></tr>
+            <tr><td>MOF Yellow · 37°</td><td>4.1</td><td>582–584</td></tr>
+            <tr><td>DNA · 37°</td><td>4.7–4.8</td><td>887–909</td></tr>
+            <tr><td>Pero2 · 37°</td><td>0.37–3.9</td><td>0.36–2.44</td></tr>
+            <tr><td>June 29 · unlabeled and polymer2</td><td>5.7</td><td>1,265–1,277</td></tr>
+            <tr><td>KDP · 20°</td><td>3.5</td><td>520</td></tr>
+            <tr><td>BaTiO₃ · 23°</td><td>3.0</td><td>620</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Repeatable pattern and counting noise</h3>
+      <p>Centered MOF, DNA and June 29 runs had similar diffuse patterns, with rank correlations of 0.98–1.00 across detector tiles. The modeled diffuse field follows the common radial profile and scales with flux, number of frames and pixel solid angle.</p>
+      <p>Across 100,000 frames each, the 119,427-pixel background ROI averaged 0.185 photons/frame for KDP and 0.174 for BaTiO₃. The variance-to-mean ratios were 1.08 and 1.18, respectively. The BaTiO₃ ratio was 1.08 after excluding one 42-photon transient. Photon counts draws independent Poisson counts around the combined expected signal in each active pixel. Resample gives a new draw.</p>
+
+      <h3>Beam profile and arm reference</h3>
+      <p>The tube core is modeled with a 4.6 × 4.9 pixel FWHM, column × row, at 86 mm. Its intensity follows the photons transmitted through the sample and all substrates, including the silicon response and detector mask.</p>
+      <p>The 37° run label sets the relative zero at column 496, row 970. At 86 mm, the measured centroids at columns 209 and 143 agree within about 3 pixels with the +14° and +17° projections. A generic 65 mm value appears in the summed-file headers. Photon rates for those files use the recorded number of 1 ms cycles.</p>
+    </div>
+  </dialog>
+
+  <dialog id="pxs-calibration" aria-labelledby="pxs-calibration-title">
+    <header class="panel-heading">
+      <h2 id="pxs-calibration-title">PXS calibration</h2>
+      <form method="dialog"><button type="submit" class="button button-outline icon-only" aria-label="Close PXS calibration"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+    </header>
+    <div class="notes-content">
+      <h3>Recorded counts per 1 ms cycle</h3>
+      <p>The reference uses 66 BGR sample runs. The September–October archive adds 351 unique runs after removing duplicates. Each file contains a summed image, with a recorded 10 µs detector gate per 1 ms cycle. Counts were divided by the number of cycles.</p>
+      <div class="calibration-table" role="region" aria-label="Measured PXS count rates" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Runs</th><th scope="col">Direct beam, median</th><th scope="col">Off-beam, median</th></tr></thead>
+          <tbody>
+            <tr><td>BGR KDP (22)</td><td>38.4</td><td>7.5</td></tr>
+            <tr><td>BGR Fe acetylacetonate (44)</td><td>28.7</td><td>5.7</td></tr>
+            <tr><td>Additional alignment runs (186)</td><td>28.8</td><td>26.1</td></tr>
+            <tr><td>Additional ZSM-5 runs (2)</td><td>53.0</td><td>19.9</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Direct-beam counts were integrated within 40 pixels of the fitted center. The highest alignment run recorded about 351 counts per cycle. The source input starts at 220 incident photons/ms. Recorded direct-beam counts depend on the sample, alignment and detector response.</p>
+
+      <h3>Beam and geometry</h3>
+      <p>The BGR beam core was centered at column 528.1, row 984.5. Its typical FWHM was 4.78 × 4.75 pixels in column and row at the 65 mm distance in the headers. Use the reference pose to match this geometry. The simulator projects that beam to the current detector plane and applies transmission through the full sample stack.</p>
+
+      <h3>Diffuse background</h3>
+      <p>The BGR runs with a measurable beam had a median of 6.13 diffuse counts per cycle across the active area after excluding the inner 75 pixels of the direct beam and the compact spurious spot. The broad spatial pattern was consistent between KDP and iron acetylacetonate, with higher counts on the right side.</p>
+
+      <h3>Spurious spot</h3>
+      <p>The recurring spot was centered at detector column 326.7, row 1185.7 at the reference pose. It appeared in both sample groups and in alignment runs. The model uses the BGR median of 0.44 counts per 1 ms cycle within six pixels of the spot. The measured count varied across runs.</p>
+      <p>The spot is projected from its measured direction relative to the beam. Its intensity and the diffuse background scale with incident flux, exposure and PXS background scale. Photon counts draws Poisson fluctuations from the combined mean. Measuring the beam-off floor and pulse-to-pulse fluctuations would require shutter-closed and individually saved frames.</p>
+      <div class="notes-sources"><a href="https://jungfraujoch.readthedocs.io/en/latest/HDF5.html" target="_blank" rel="noopener">Jungfraujoch file format</a></div>
+    </div>
+  </dialog>
+
+  <dialog id="model-notes" aria-labelledby="notes-title">
+    <header class="panel-heading">
+      <h2 id="notes-title">Model notes</h2>
+      <form method="dialog"><button type="submit" class="button button-outline icon-only" aria-label="Close model notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+    </header>
+    <div class="notes-content">
+      <h3>Detector coordinates</h3>
+      <p>The arm swings the detector around the sample and yaws the detector face by the same angle. At positive arm angles the left edge is downstream of the right edge, with the extra face tilt at zero. A negative angle reverses the sides. Edge positions report signed distance along the beam from the sample, measured at the middle row of each edge.</p>
+      <p>The extra pitch and yaw are right-handed turns about the arm frame’s horizontal and vertical axes, in that order. Roll then turns the face in its plane. The arm-axis pixel stays at the pivot. The face-normal angle measures the full tilt relative to the beam from all of these rotations.</p>
+      <p>Detector order starts at column 0, row 0 in the top left. At the PXS reference pose the spurious spot is in the lower left. The optional 180° view starts at detector column 1029, row 1613 in the top left. The axes, geometry and mask settings use detector coordinates. The pixel readout also shows the position in the rotated image. Rocking previews and PNG exports follow the selected view.</p>
+
+      <h3>Diffraction and orientation</h3>
+      <p>A powder cone cuts a circle when the face is square to the beam. Tilting the detector plane stretches that circle into an ellipse. At sufficiently oblique angles the intersection is an open arc. The same ray projection changes the positions and the major-axis angles of crystal spots. Spot angles are measured clockwise from the detector’s column axis.</p>
+      <p>Gaussian ring widths combine the instrument term, beam divergence, pixel pitch, Scherrer size broadening (shape factor 0.9), and a microstrain term proportional to tan θ. Powder rows show a representative <i>hkl</i> for each displayed d-spacing and its modeled 2θ FWHM.</p>
+      <p>Reflection analysis plots the current radial width in Caglioti form. Gaussian broadening is added in quadrature. The Scherrer term contributes to both <i>U</i> and <i>W</i> because sec² θ = 1 + tan² θ. Microstrain contributes to <i>U</i>. The model has <i>V</i> = 0. Near backscatter, extreme width terms are capped in the detector calculation.</p>
+      <p>The March–Dollase ratio <i>r</i> sets the distribution of a preferred plane normal around the sample texture axis. Axis tilt is measured from the incident beam (+Z) and azimuth turns from lab +X toward +Y. At <i>r</i> = 1 the powder is random. An inclined axis can create bright arcs along a ring.</p>
+      <p>For a single crystal, the X/Y/Z row uses fixed lab axes in X, Y, Z order. The ω/χ/φ row uses a horizontal four-circle convention. The outer ω axis is lab +Y, parallel to the detector arm axis. At zero angles, χ rotates about the beam (+Z) and φ about +Y. The inner axes move with their stages, with the orientation matrix <i>R</i><sub>Y</sub>(ω)<i>R</i><sub>Z</sub>(χ)<i>R</i><sub>Y</sub>(φ). Multiple angle triples can describe the same orientation, especially when χ is 0° or 180°.</p>
+      <p>Mosaicity widens the rocking acceptance and spreads the spot primarily along the ring tangent. Size and microstrain broaden the radial profile. Beam divergence, the projected footprint at the sample, and detector blur contribute to the spot ellipse. The table reports the major × minor FWHM of each projected ellipse.</p>
+      <p>Bragg spot positions are projected centers in detector pixels. The x coordinate is the column and y is the row. Both start at zero in detector order.</p>
+      <p>A rocking scan rotates the current crystal about a fixed axis. The default axis crosses the selected Bragg condition. Each point integrates that reflection over active pixels, so a gap or an edge can distort the curve. The FWHM uses the two half-height crossings around the highest point. The angular widths and projected Gaussians are effective small-broadening approximations.</p>
+
+      <h3>Atomic structures</h3>
+      <p>Each atom row defines one independent site in the selected space-group setting. Symmetry generates the equivalent positions, including the correct multiplicity on special positions. Enter occupancy as the fraction of that site occupied. A fully occupied special position has occupancy 1. Calculated intensities use the squared structure factor with neutral-atom X-ray form factors, occupancies, and isotropic displacement parameters.</p>
+      <p>Enter matching unit-cell axes and fractional coordinates for the chosen setting and origin. The custom lattice supports all 230 space groups. Applied custom structures are stored in this browser. Presets use reference structures and retain their fractional basis when you edit the cell lengths or angles.</p>
+
+      <h3>Pixel mask</h3>
+      <p>The built-in mask uses pixels flagged as missing in all three supplied TREX daily gap masks. It includes rows 513–550 and 1063–1100, chip borders, and persistent missing pixels. A single-crystal spot centered on a masked pixel is lost. A spot centered on an active pixel can still lose part of its footprint to a gap.</p>
+      <p>Optional masks add exclusions to the built-in mask. For NPZ files, the importer uses the first matching array named <code>gap</code>, <code>mask</code>, <code>flags</code>, <code>valid_mask</code>, or <code>arr_0</code>. Files are processed in your browser.</p>
+
+      <h3>Source and photon budget</h3>
+      <p>Each frame represents a 1 ms cycle. Enter the exposure in frames or seconds, up to 1,000,000 seconds. The nominal incident rates are 1,531 photons/ms for the X-ray tube and 220 photons/ms for PXS, at the same 1.5421 Å wavelength. The incident count is the flux times the number of frames. The detector frame combines diffraction, the transmitted beam, and the selected source’s calibrated background. Photon-count mode samples that expectation with Poisson statistics. Contrast changes the color scale.</p>
+      <p>Detector binning sums counts over active pixels in each square bin and preserves the detector axes and mask. The color scale and pixel readout show counts per bin when binning is on. <b>Use exposure</b> applies the suggested time and opens the photon-count view.</p>
+      <p>Bragg reflectivity is a kinematic estimate from the atomic X-ray form factors and their interference, weighted by polarization and divided by the squared unit-cell volume. The number of cells per illuminated area depends on sample thickness and packing fraction. Powder uses the sum over allowed planes and includes preferred orientation. A crystal uses the reflections excited at its current orientation, with their rocking widths.</p>
+      <h3>2D visibility</h3>
+      <p>Local contrast uses <i>S</i>/√(<i>S</i> + 1.5<i>B</i>) for the signal and modeled background in one detector bin. The extra 0.5<i>B</i> models the counting uncertainty of averaging two equal-area reference bins. The visibility target is a local contrast of 5. The exposure estimate rounds up to a whole millisecond.</p>
+      <p>For powder, coverage counts the fully active bins crossed by the selected ring that meet the threshold. The default is 8 × 8 binning and 50% coverage. For a crystal, visibility uses the brightest active bin of the selected spot. The threshold is a planning heuristic for the binned photon-count image.</p>
+      <p>Statistical detectability is the probability of meeting the background-only count threshold at a one-sided false-positive limit of 0.135%. The calculation sums signal and modeled background over active pixels within three Gaussian standard deviations of the selected reflection. It uses Poisson counting with a normal approximation at high counts.</p>
+      <p>Relative peak visibility is the reflection's signal divided by the modeled background at its brightest active pixel. A visibility of 100% means the peak adds as many counts as the local background. The background includes the direct beam, diffuse counts, the PXS spot and overlapping diffraction.</p>
+
+      <h3>Sample transmission</h3>
+      <p>Automatic μ uses photoelectric mass absorption coefficients weighted by composition and scaled by the sample density. Enter a measured or calculated effective loss coefficient in manual mode. Packing also sets the number of scatterers independently of a manual μ.</p>
+      <p>The beam illuminates a uniform plate with its normal along the beam. Absorption and Bragg scattering deplete the incident beam through the plate. The exit path determines how many diffracted photons escape. The detector then applies its solid-angle coverage, silicon response and pixel mask. The yield is a single-scattering estimate. Strong extinction and multiple diffraction in thick or highly perfect crystals can change the measured yield.</p>
+      <p>Ideal thickness maximizes the absorption-weighted diffracted intensity for one 2θ and the main sample’s μ. The expression is −cos(2θ) ln[cos(2θ)] / {μ [1 − cos(2θ)]}, with the small-angle limit 1/μ. It applies to forward angles below 90° for a beam perpendicular to a flat sample and uses absorption along the incident and exiting paths.</p>
+      <p>In a stack, the beam crosses the main sample and then each substrate in order. Each layer absorbs photons from the direct beam and from diffracted rays that pass through it. Parallel layers attenuate forward rays through the layers below and backscattered rays through the layers above. Substrate reflections are projected from the layer midpoint. Glass and polyimide contribute absorption only. Crystalline supports can also generate powder rings or Bragg spots. The rocking scan varies the main crystal orientation with the substrates held at their configured orientations.</p>
+      <div class="notes-sources">
+        <a href="https://onlinelibrary.wiley.com/iucr/itc/Ha/ch1o1v0001/sec1o1o2o4/" target="_blank" rel="noopener">IUCr diffraction geometry</a>
+        <a href="https://journals.iucr.org/j/issues/2021/06/00/gj5272/" target="_blank" rel="noopener">Caglioti and powder profiles</a>
+        <a href="https://pml.nist.gov/PhysRefData/XrayMassCoef/tab2.html" target="_blank" rel="noopener">NIST substrate compositions</a>
+        <a href="https://www.corning.com/media/worldwide/csm/documents/HPFS_Product_Brochure_All_Grades_2025_11.pdf#page=3" target="_blank" rel="noopener">Fused silica density</a>
+        <a href="https://www.silx.org/doc/pyFAI/2024.1.0/usage/tutorial/Ellipse/ellipse.html" target="_blank" rel="noopener">Detector projection</a>
+        <a href="https://www.certif.com/spec_manual/fourc_4_1.html" target="_blank" rel="noopener">Four-circle conventions</a>
+        <a href="https://onlinelibrary.wiley.com/iucr/itc/Cb/ch6o1v0001/sec6o1o1o8/" target="_blank" rel="noopener">IUCr crystal reflectivity</a>
+        <a href="https://www.pp.rhul.ac.uk/~cowan/stat/trisep/cowan_trisep16_3.pdf#page=18" target="_blank" rel="noopener">Poisson counting with background</a>
+        <a href="https://www-pub.iaea.org/MTCD/Publications/PDF/Pub1564webNew-74666420.pdf#page=113" target="_blank" rel="noopener">Rose visibility criterion</a>
+        <a href="https://journals.iucr.org/j/issues/2021/06/00/gj5272/index.html" target="_blank" rel="noopener">IUCr powder line profiles</a>
+        <a href="https://journals.iucr.org/s/issues/1996/03/00/hi0036/" target="_blank" rel="noopener">March–Dollase texture on 2D detectors</a>
+        <a href="https://journals.iucr.org/s/issues/2014/03/00/wa5053/index.html" target="_blank" rel="noopener">IUCr spot profiles</a>
+        <a href="./reference.html" target="_blank" rel="noopener">Atomic data and sources</a>
+        <a href="https://journals.iucr.org/j/issues/2023/03/00/dv5004/index.html" target="_blank" rel="noopener">IUCr sample absorption</a>
+        <a href="https://pml.nist.gov/PhysRefData/XrayMassCoef/ElemTab/z14.html" target="_blank" rel="noopener">NIST silicon attenuation</a>
+        <a href="https://gemmi.readthedocs.io/en/stable/symmetry.html" target="_blank" rel="noopener">Gemmi space-group settings</a>
+        <a href="https://tsapps.nist.gov/srmext/certificates/660c.pdf" target="_blank" rel="noopener">NIST LaB₆ reference</a>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>
