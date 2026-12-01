@@ -1,2 +1,2 @@
 # Trex-diffraction-lab
-GUI where you can check how your sample will be scattering in the T-Rex endstation
+Interactive X-ray diffraction simulator for the TREX JUNGFRAU 1.5M detector at ELI Beamlines. Simulate powder rings and single-crystal Bragg spots, model substrate effects, and estimate exposure times for X-ray tube and PXS measurements.
