@@ -3,14 +3,15 @@ import {DEFAULT_BIN_SIZE} from './detector-binning.mjs';
 import {APERTURE_SIGMA, VISIBILITY_THRESHOLD, framesForVisibility, idealTransmissionThickness} from './experiment-planning.mjs';
 import {formatExposure, MAX_EXPOSURE_FRAMES} from './exposure.mjs';
 import {DEG, RAD} from './geometry.mjs';
-import {reflectionLabel} from './reflection-view.mjs';
+import {reflectionText} from './reflection-view.mjs';
+import {reflectionKey} from './xray-source.mjs';
 
 const $ = id => document.getElementById(id);
 const angles = new Intl.NumberFormat('en-US', {maximumFractionDigits: 3});
 const falsePositive = angles.format(FALSE_POSITIVE_LIMIT * 100) + '%';
 
-function reflectionName({hkl, angle}) {
-  return reflectionLabel(hkl) + ' · ' + angles.format(angle * DEG) + '°';
+function reflectionName(reflection) {
+  return reflectionText(reflection) + ' · ' + angles.format(reflection.angle * DEG) + '°';
 }
 
 export function setupPlanning({counts, requestReflection, applyExposure, applyThickness}) {
@@ -61,6 +62,7 @@ export function setupPlanning({counts, requestReflection, applyExposure, applyTh
     const contrasts = report?.signalStats?.localContrasts ?? [];
     const size = report?.binSize ?? DEFAULT_BIN_SIZE;
     const binning = size === 1 ? 'Native pixels' : size + ' × ' + size + ' bins';
+    const region = report?.grazing ? 'illuminated-side arc' : 'ring';
     const median = contrasts[Math.ceil(contrasts.length / 2) - 1];
     const covered = contrasts.filter(contrast => contrast >= VISIBILITY_THRESHOLD).length;
     $('local-contrast-label').textContent = single ? 'Spot contrast' : 'Median local contrast';
@@ -70,7 +72,7 @@ export function setupPlanning({counts, requestReflection, applyExposure, applyTh
     $('target-coverage-field').hidden = single;
     $('local-visibility-hint').textContent = single ?
       binning + ' · Targets 5× the local noise in the brightest spot bin.' :
-      binning + ' · ' + (contrasts.length ? counts(contrasts.length) + ' fully active bins along the ring.' :
+      binning + ' · ' + (contrasts.length ? counts(contrasts.length) + ' fully active bins along the ' + region + '.' :
         'Ring coverage uses fully active bins.');
   }
 
@@ -89,7 +91,7 @@ export function setupPlanning({counts, requestReflection, applyExposure, applyTh
       validAngle && mu === 0 ? 'Unbounded' : '—';
     $('thickness-hint').textContent = angleInput.value !== '' && !validAngle ?
       'Enter 2θ from 0° to below 90° for rear-face transmission.' :
-      'Normal incidence on a flat sample.' + (linkedAngle && stats ? ' Using reflection ' + reflectionLabel(stats.hkl) + '.' : '');
+      'Normal incidence on a flat sample.' + (linkedAngle && stats ? ' Using reflection ' + reflectionText(stats) + '.' : '');
     angleButton.disabled = updating || !stats || linkedAngle;
     thicknessButton.disabled = updating || !Number.isFinite(optimumMicrons);
   }
@@ -97,16 +99,18 @@ export function setupPlanning({counts, requestReflection, applyExposure, applyTh
   function update(result, settings) {
     updating = false;
     report = result && {
-      mu: result.sample.mu, signalStats: result.signalStats, frames: settings.frames, binSize: settings.binSize,
+      mu: result.sample.muByLine[result.signalStats?.line] ?? result.sample.mu,
+      signalStats: result.signalStats, frames: settings.frames, binSize: settings.binSize,
       mode: settings.mode,
+      grazing: settings.geometryMode === 'grazing',
     };
     const stats = report?.signalStats;
     const reflections = result?.reflections.filter(reflection => reflection.recorded > 0) ?? [];
-    if (result && !reflections.some(reflection => reflection.hkl.join(',') === chosen)) chosen = '';
+    if (result && !reflections.some(reflection => reflectionKey(reflection) === chosen)) chosen = '';
     const options = document.createDocumentFragment();
     const label = reflections.length ? 'Strongest visible' : 'No active reflections';
     options.append(new Option(stats && !chosen ? 'Strongest ' + reflectionName(stats) : label, ''));
-    for (const reflection of reflections) options.append(new Option(reflectionName(reflection), reflection.hkl.join(',')));
+    for (const reflection of reflections) options.append(new Option(reflectionName(reflection), reflectionKey(reflection)));
     select.replaceChildren(options);
     if (result) select.value = chosen;
     select.disabled = !reflections.length;
@@ -147,6 +151,15 @@ export function setupPlanning({counts, requestReflection, applyExposure, applyTh
 
   return {
     selectedReflection: () => chosen,
+    share() {
+      return {reflection: chosen, coverage: target.value, angle: linkedAngle ? null : angleInput.value};
+    },
+    restore({reflection, coverage, angle}) {
+      chosen = reflection;
+      target.value = coverage;
+      linkedAngle = angle === null;
+      angleInput.value = angle ?? '';
+    },
     update,
     pending() {
       updating = true;

@@ -1,10 +1,11 @@
 import {DETECTOR, DEG} from './geometry.mjs';
 import {detectorViewPixel, logRangeForBackground, paintFrame} from './render.mjs';
+import {reflectionText} from './reflection-view.mjs';
+import {reflectionKey} from './xray-source.mjs';
 
 const $ = id => document.getElementById(id);
 const angleFormat = new Intl.NumberFormat('en-US', {maximumFractionDigits: 3});
 const signalFormat = new Intl.NumberFormat('en-US', {maximumSignificantDigits: 3});
-const label = hkl => '(' + hkl.join(' ').replaceAll('-', '−') + ')';
 const degrees = value => angleFormat.format(Math.abs(value) < 0.0005 ? 0 : value).replace('-', '−') + '°';
 const photons = value => value > 0 && (value < 0.01 || value >= 1e5) ? value.toExponential(2) : signalFormat.format(value);
 const LEFT = 55;
@@ -136,7 +137,7 @@ export function setupRocking() {
     const logRange = logRangeForBackground(scale, frame.background.peak);
     paintFrame(image, frame.frame, base.mask, scale, 'log', logRange, base.rotated);
     context.putImageData(image, 0, 0);
-    const spot = frame.reflections.find(item => item.hkl.join(',') === reflection.value);
+    const spot = frame.reflections.find(item => reflectionKey(item) === reflection.value);
     marker.hidden = !spot;
     if (spot) {
       const point = detectorViewPixel(spot.col, spot.row, base.rotated);
@@ -192,7 +193,8 @@ export function setupRocking() {
     status.dataset.error = String(!valid);
     status.textContent = valid ? 'Calculating the scan' : 'Enter a half-range from 0.05° to 20°.';
     if (!valid) return;
-    const options = {hkl: reflection.value.split(',').map(Number), axis: axis.value, range: range.valueAsNumber};
+    const [line, hkl] = reflection.value.split('/');
+    const options = {line, hkl: hkl.split(',').map(Number), axis: axis.value, range: range.valueAsNumber};
     worker.postMessage({id: scanRequest, type: 'rocking', settings: base.settings, options});
   }
 
@@ -254,8 +256,8 @@ export function setupRocking() {
     const spots = [...result.reflections].sort((a, b) => b.recorded - a.recorded);
     reflection.replaceChildren(...spots.map(spot => {
       const option = document.createElement('option');
-      option.value = spot.hkl.join(',');
-      option.textContent = label(spot.hkl) + ' · ' + (spot.angle * DEG).toFixed(2) + '°' + (spot.inGap ? ' · Masked' : '');
+      option.value = reflectionKey(spot);
+      option.textContent = reflectionText(spot) + ' · ' + (spot.angle * DEG).toFixed(2) + '°' + (spot.inGap ? ' · Masked' : '');
       return option;
     }));
     worker = new Worker(new URL('./simulation-worker.mjs', import.meta.url), {type: 'module'});

@@ -39,7 +39,11 @@
           </div>
         </header>
         <div class="reference-body">
-          <p>Use the photoelectric μ/ρ column for an element absorption override. The simulator weights these values by mass fraction and scales by the sample density. Total attenuation is also listed for reference and includes scattering.</p>
+          <p>Select a copper line to compare total and photoelectric mass attenuation. The simulator weights the selected coefficients by mass fraction and scales by the sample density.</p>
+          <label class="field reference-search">
+            <span class="field-label">Copper line</span>
+            <span class="select-wrap"><select id="reference-line"></select></span>
+          </label>
           <label class="field reference-search">
             <span class="field-label">Find an element</span>
             <input type="search" id="element-search" placeholder="Name, symbol, or atomic number" autocomplete="off" spellcheck="false">
@@ -64,46 +68,22 @@
         <header class="panel-heading">
           <div>
             <h2 id="displacement-heading">Isotropic displacement</h2>
-            <p>Published <i>B</i><sub>iso</sub> and equivalent values for atom sites</p>
+            <p>Preset <i>B</i><sub>iso</sub> values and additional examples</p>
           </div>
         </header>
         <div class="reference-body">
           <p><i>B</i><sub>iso</sub> depends on the crystal, site, and temperature. Use examples from comparable samples or the values in your structure’s refinement.</p>
-          <div class="reference-table-wrap" role="region" aria-label="Published isotropic displacement values" tabindex="0">
+          <div class="reference-table-wrap" role="region" aria-label="Preset and published isotropic displacement values" tabindex="0">
             <table class="reference-table displacement-table" aria-labelledby="displacement-heading">
-              <thead><tr><th scope="col">Crystal</th><th scope="col">Sites</th><th scope="col"><i>B</i> <span>Å²</span></th><th scope="col">Temperature</th></tr></thead>
-              <tbody>
+              <thead><tr><th scope="col">Crystal</th><th scope="col">Sites</th><th scope="col"><i>B</i> <span>Å²</span></th><th scope="col">Source</th></tr></thead>
+              <tbody id="preset-adps">
                 <tr>
-                  <th scope="row"><a href="https://journals.iucr.org/s/issues/2021/01/00/co5144/co5144sup1.pdf#page=9" target="_blank" rel="noopener">LaB₆ (660b)</a></th>
-                  <td>La<br>B</td><td>0.370<br>0.241</td><td>23 °C</td>
+                  <th scope="row">Si (640d)</th><td>Si</td><td>0.399</td>
+                  <td><a href="https://journals.iucr.org/s/issues/2021/01/00/co5144/co5144sup1.pdf#page=9" target="_blank" rel="noopener">Schökel et al. · 23 °C</a></td>
                 </tr>
                 <tr>
-                  <th scope="row"><a href="https://journals.iucr.org/s/issues/2021/01/00/co5144/co5144sup1.pdf#page=9" target="_blank" rel="noopener">Si (640d)</a></th>
-                  <td>Si</td><td>0.399</td><td>23 °C</td>
-                </tr>
-                <tr>
-                  <th scope="row"><a href="https://journals.iucr.org/s/issues/2021/01/00/co5144/co5144sup1.pdf#page=9" target="_blank" rel="noopener">CeO₂ (674b)</a></th>
-                  <td>Ce<br>O</td><td>0.217<br>0.435</td><td>23 °C</td>
-                </tr>
-                <tr>
-                  <th scope="row"><a href="https://rruff.geo.arizona.edu/doclib/am/vol63/AM63_337.pdf#page=5" target="_blank" rel="noopener">NaCl (1 bar)</a></th>
-                  <td>Na<br>Cl</td><td>≈1.59<br>≈1.38</td><td>Room temp.</td>
-                </tr>
-                <tr>
-                  <th scope="row"><a href="https://doi.org/10.1107/S0567739477001521" target="_blank" rel="noopener">MgO</a></th>
-                  <td>Mg<br>O</td><td>0.296<br>0.330</td><td>293 K</td>
-                </tr>
-                <tr>
-                  <th scope="row"><a href="https://doi.org/10.1107/S010876819100335X" target="_blank" rel="noopener">TiO₂ rutile</a></th>
-                  <td>Ti<br>O</td><td>0.479<br>0.366</td><td>Room temp.</td>
-                </tr>
-                <tr>
-                  <th scope="row"><a href="https://doi.org/10.1107/S010876819100335X" target="_blank" rel="noopener">TiO₂ anatase</a></th>
-                  <td>Ti<br>O</td><td>0.458<br>0.568</td><td>Room temp.</td>
-                </tr>
-                <tr>
-                  <th scope="row"><a href="https://doi.org/10.1107/S1600576714007584" target="_blank" rel="noopener">BaTiO₃ tetragonal</a></th>
-                  <td>Ba<br>Ti<br>O1, O2</td><td>0.355<br>0.174<br>0.335</td><td>295 K</td>
+                  <th scope="row">CeO₂ (674b)</th><td>Ce, O</td><td>0.217, 0.435</td>
+                  <td><a href="https://journals.iucr.org/s/issues/2021/01/00/co5144/co5144sup1.pdf#page=9" target="_blank" rel="noopener">Schökel et al. · 23 °C</a></td>
                 </tr>
               </tbody>
             </table>

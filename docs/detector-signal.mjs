@@ -3,6 +3,7 @@ import {FWHM_TO_SIGMA} from './line-width.mjs';
 import {PXS_BACKGROUND_ACTIVE_PIXELS, PXS_BACKGROUND_PER_CYCLE, PXS_BACKGROUND_TILES,
   PXS_BEAM_FWHM, PXS_REFERENCE_POSE, PXS_SPURIOUS_SPOT} from './pxs-calibration.mjs';
 import {SOURCES} from './xray-source.mjs';
+import {gasTransmission} from './photon-path.mjs';
 
 export const TUBE_REFERENCE_POSE = Object.freeze({
   distance: 86, arm: 0, centerX: 496, centerY: 970,
@@ -191,7 +192,7 @@ function addGaussianSpot({col, row}, {xx, yy, xy, determinant}, mask, frame, det
 export function addDirectBeam(geometry, point, mask, frame, incomingPhotons, sourceId = 'tube') {
   if (!point) return {recorded: 0, maskLoss: 0, peak: 0, width: null};
   const covariance = projectedSpotCovariance(geometry, point, beamDirection, beamProfiles[sourceId]);
-  const photons = incomingPhotons * detectorEfficiency(point.incidence);
+  const photons = incomingPhotons * detectorEfficiency(point.incidence, geometry.siliconMu) * gasTransmission(geometry, point.path);
   return {
     ...addGaussianSpot(point, covariance, mask, frame, photons),
     width: [Math.sqrt(covariance.xx) / FWHM_TO_SIGMA, Math.sqrt(covariance.yy) / FWHM_TO_SIGMA],

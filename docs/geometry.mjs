@@ -1,4 +1,5 @@
-import {ENERGY_KEV, WAVELENGTH_ANGSTROM} from './xray-source.mjs';
+import {WAVELENGTH_ANGSTROM} from './xray-source.mjs';
+import {photonResponse} from './photon-path.mjs';
 
 export const DETECTOR = Object.freeze({
   width: 1030, height: 1614, pitch: 0.075, silicon: 0.320, wavelength: WAVELENGTH_ANGSTROM,
@@ -8,9 +9,7 @@ export const DEG = 1 / RAD;
 export const CENTER_X = (DETECTOR.width - 1) / 2;
 export const CENTER_Y = (DETECTOR.height - 1) / 2;
 
-// Log interpolation of the NIST total mass attenuation coefficients at 8 and 10 keV.
-const SI_ATTENUATION_PER_MM = 2.329 / 10 *
-  64.68 * (33.89 / 64.68) ** (Math.log(ENERGY_KEV / 8) / Math.log(10 / 8));
+const {siliconMu: REFERENCE_SILICON_MU} = photonResponse();
 
 export const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -67,7 +66,7 @@ export function angleAt(geometry, col, row) {
   return Math.atan2(Math.hypot(x, y), z);
 }
 
-function detectorPoint(geometry, col, row) {
+export function detectorPoint(geometry, col, row) {
   const u = (col - geometry.centerX) * DETECTOR.pitch;
   const v = (geometry.centerY - row) * DETECTOR.pitch;
   return geometry.center.map((coordinate, i) => coordinate + u * geometry.right[i] + v * geometry.up[i]);
@@ -93,8 +92,8 @@ export function pixelIndex(col, row) {
   return x >= 0 && x < DETECTOR.width && y >= 0 && y < DETECTOR.height ? y * DETECTOR.width + x : -1;
 }
 
-export function detectorEfficiency(incidence) {
-  return -Math.expm1(-SI_ATTENUATION_PER_MM * DETECTOR.silicon / incidence);
+export function detectorEfficiency(incidence, siliconMu = REFERENCE_SILICON_MU) {
+  return -Math.expm1(-siliconMu * DETECTOR.silicon / incidence);
 }
 
 export function axisRotation(axis, degrees) {

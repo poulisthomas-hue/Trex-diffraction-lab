@@ -1,5 +1,6 @@
 import {binDetectorFrame, detectorBinIndex} from './detector-binning.mjs';
 import {DETECTOR, projectRay} from './geometry.mjs';
+import {surfaceCosine} from './sample-surface.mjs';
 
 export const APERTURE_SIGMA = 3;
 export const VISIBILITY_THRESHOLD = 5;
@@ -40,10 +41,13 @@ function binsOnRing(angle, geometry, mask, bins) {
   const area = size * size;
   const sin = Math.sin(angle);
   const cos = Math.cos(angle);
+  const {surface} = geometry;
   const steps = size === 1 ? 28_800 : 7_200;
   for (let step = 0; step < steps; step++) {
     const phi = 2 * Math.PI * step / steps;
-    const point = projectRay(geometry, [sin * Math.cos(phi), sin * Math.sin(phi), cos]);
+    const y = sin * Math.sin(phi);
+    if (surface?.grazing && surfaceCosine(surface, y, cos) >= 0) continue;
+    const point = projectRay(geometry, [sin * Math.cos(phi), y, cos]);
     if (!point) continue;
     const col = Math.floor(point.col + 0.5);
     const row = Math.floor(point.row + 0.5);

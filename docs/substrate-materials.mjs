@@ -1,5 +1,5 @@
 import {ATOMIC_ATTENUATION} from './atomic-attenuation.mjs';
-import {sampleAttenuation} from './sample-attenuation.mjs';
+import {massAttenuation, sampleAttenuation} from './sample-attenuation.mjs';
 import {MATERIALS} from './materials.mjs';
 
 // NIST material compositions. These fractions are by mass.
@@ -11,10 +11,8 @@ const silica = {Si: siliconMass / (siliconMass + oxygenMass), O: oxygenMass / (s
 
 function absorber(label, density, thickness, composition) {
   const fractions = Object.entries(composition);
-  const total = fractions.reduce((sum, [, weight]) => sum + weight, 0);
-  const massCoefficient = fractions.reduce((sum, [symbol, weight]) =>
-    sum + ATOMIC_ATTENUATION[symbol][4] * weight / total, 0);
-  return {label, density, thickness, mu: massCoefficient * density / 10};
+  const sum = fractions.reduce((total, [, weight]) => total + weight, 0);
+  return {label, density, thickness, fractions: fractions.map(([symbol, weight]) => [symbol, weight / sum])};
 }
 
 export const ABSORBING_SUBSTRATES = Object.freeze({
@@ -43,7 +41,8 @@ export function substrateAttenuation(settings) {
   if (!preset) return sampleAttenuation(settings);
   const {thickness, attenuationMode, manualMu} = settings;
   if (!Number.isFinite(thickness) || thickness < 0) throw Error('Enter a finite thickness of zero or greater.');
-  const mu = attenuationMode === 'manual' ? manualMu : preset.mu;
+  const mu = attenuationMode === 'manual' ? manualMu : preset.fractions.reduce((sum, [symbol, weight]) =>
+    sum + massAttenuation(symbol, settings.attenuationKind, settings.line) * weight, 0) * preset.density / 10;
   if (!Number.isFinite(mu) || mu < 0) throw Error('Enter a finite, non-negative absorption coefficient.');
   return {mu, thicknessMm: thickness / 1000, bulkDensity: preset.density};
 }

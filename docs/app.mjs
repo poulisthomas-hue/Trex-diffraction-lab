@@ -1,10 +1,10 @@
+import {detectorZoom} from './detector-zoom.mjs';
 import {DEFAULTS, DETECTOR, DEG, activeMask, angleAt, detectorGeometry, pixelIndex} from './physics.mjs';
-import {CELL_KEYS, parseSite, spaceGroup} from './crystal-structure.mjs';
+import {CELL_KEYS, parseSite, spaceGroup, validateCell} from './crystal-structure.mjs';
 import {EMPTY_STRUCTURE, MATERIALS, MATERIAL_CATEGORIES} from './materials.mjs';
 import {groupLabel, loadCustomStructure, setupStructureEditor, storeCustomStructure} from './structure-editor.mjs';
-import {ATOMIC_ATTENUATION} from './atomic-attenuation.mjs';
-import {sampleAttenuation} from './sample-attenuation.mjs';
-import {SOURCES} from './xray-source.mjs';
+import {massAttenuation, sampleAttenuation} from './sample-attenuation.mjs';
+import {SOURCES, XRAY_LINES, sourceSpectrum} from './xray-source.mjs';
 import {PXS_BACKGROUND_PER_CYCLE, PXS_REFERENCE_POSE} from './pxs-calibration.mjs';
 import {loadMask} from './mask-import.mjs';
 import {detectorViewPixel, logRangeForBackground, paintFrame, sampleFrame, scaleMidpoint} from './render.mjs';
@@ -12,10 +12,12 @@ import {formatExposure, FRAMES_PER_SECOND, MAX_EXPOSURE_FRAMES} from './exposure
 import {setupRocking} from './rocking-view.mjs';
 import {detectorEdges, eulerRotation, ringAxisRatio} from './geometry.mjs';
 import {cartesianAngles, cradleAngles, cradleRotation} from './orientation.mjs';
-import {reflectionIntensity, reflectionLabel, setReflectionLayers, setupReflectionAnalysis, spotPosition} from './reflection-view.mjs';
+import {reflectionIntensity, reflectionText, setReflectionLayers, setupReflectionAnalysis, spotPosition} from './reflection-view.mjs';
 import {renderSubstrateReadouts, setupSubstrates} from './substrate-view.mjs';
 import {setupPlanning} from './planning-view.mjs';
 import {DEFAULT_BIN_SIZE, binDetectorFrame, detectorBinIndex} from './detector-binning.mjs';
+import {decodeSetup, encodeSetup} from './setup-link.mjs';
+import {sampleExitAngleAt} from './sample-surface.mjs';
 
 const $ = id => document.getElementById(id);
 const form = $('settings-form');
@@ -39,6 +41,10 @@ const singleFields = new Set(['mosaic', 'spotWidth', 'footprint']);
 const labAxes = ['rx', 'ry', 'rz'];
 const cradleAxes = ['omega', 'chi', 'phi'];
 const orientationValues = new Map();
+const setupFields = [...Object.keys(DEFAULTS).filter(name => !labAxes.includes(name)), 'seconds'];
+const grazingFields = ['grazingAngle','filmLength','filmWidth','beamHeight','beamWidth','beamOffset'];
+const legacyGeometryFields = {...Object.fromEntries(grazingFields.map(key=>[key,String(DEFAULTS[key])])),geometryMode: DEFAULTS.geometryMode, grazingAngle: String(DEFAULTS.grazingAngle)};
+const viewFields = ['scale', 'contrast', 'detector-view', 'detector-binning', 'show-beam'];
 
 let settings = DEFAULTS;
 let orientationAxes = labAxes;
@@ -49,7 +55,7 @@ let sampled = null;
 let seed = 1030;
 let displayedPixels = null;
 let displayedBins = null;
-let mode = 'expected';
+let mode = 'counts';
 let exposureInput = 'frames';
 let extraMask = null;
 let mask = activeMask();
@@ -63,9 +69,11 @@ let pending = null;
 let running = null;
 let timer;
 let customStructure = loadCustomStructure();
+let restoreRequest = 0;
 
 const substrates = setupSubstrates({
   getCustomStructure: () => customStructure,
+  attenuationSettings,
   update: immediate => queue('simulate', immediate),
 });
 const editor = setupStructureEditor(structure => {
@@ -135,6 +143,13 @@ function updateSource() {
   $('arm-reference').textContent = pxs ?
     'The PXS reference pose uses 65 mm from the acquisition headers and the fitted beam center.' :
     '0° is the centered 37° tube run pose. +14° and +17° match the runs labeled 23° and 20°.';
+  $('beta-settings').hidden = !field('includeBeta').checked;
+  field('betaRatio').disabled = !field('includeBeta').checked;
+}
+
+function attenuationSettings() {
+  const {id: line} = sourceSpectrum({alphaSpectrum: field('alphaSpectrum').value})[0];
+  return {line, attenuationKind: field('attenuationKind').value};
 }
 
 function useSourceFlux() {
@@ -203,9 +218,10 @@ function updateExposureFields(input) {
 
 function readSettings(attenuationMode = field('attenuationMode').value) {
   const updated = {...DEFAULTS};
-  const choices = ['material', 'mode', 'source'];
+  const choices = ['material', 'mode', 'source', 'alphaSpectrum', 'gas', 'attenuationKind', 'geometryMode'];
   for (const name of choices) updated[name] = field(name).value;
   updated.attenuationMode = attenuationMode;
+  updated.includeBeta = field('includeBeta').checked;
   if (updated.mode === 'single') {
     for (const name of orientationAxes) validNumber(field(name));
     updated.orientation = orientation;
@@ -217,7 +233,9 @@ function readSettings(attenuationMode = field('attenuationMode').value) {
   const exposure = validNumber(field(exposureInput));
   updated.frames = exposureInput === 'seconds' ? Math.round(exposure * FRAMES_PER_SECOND) : exposure;
   for (const name of Object.keys(DEFAULTS)) {
-    if (choices.includes(name) || labAxes.includes(name) || name === 'attenuationMode' || name === 'frames') continue;
+    if (choices.includes(name) || labAxes.includes(name) || ['attenuationMode', 'frames', 'includeBeta'].includes(name)) continue;
+    if (!updated.includeBeta && name === 'betaRatio') continue;
+    if (updated.geometryMode !== 'grazing' && grazingFields.includes(name)) continue;
     if (updated.mode === 'powder' && singleFields.has(name)) continue;
     if (updated.mode === 'single' && (name === 'powderWidth' || name.startsWith('texture'))) continue;
     if (updated.textureRatio === 1 && name !== 'textureRatio' && name.startsWith('texture')) continue;
@@ -278,12 +296,19 @@ function queue(type = 'simulate', immediate = false) {
   clearTimeout(timer);
   pending = null;
   $('export').disabled = true;
+  $('share-open').disabled = true;
   $('reflection-open').disabled = true;
   planning.pending();
   setRockingAvailable(false);
   $('align').disabled = type === 'align';
   if (type !== 'align') $('align-message').hidden = true;
   setMode(field('mode').value);
+  const grazing = field('geometryMode').value === 'grazing';
+  $('grazing-angle-field').hidden = !grazing;
+  $('finite-beam').hidden = !grazing;
+  for (const name of grazingFields) field(name).disabled = !grazing;
+  $('transmission-thickness').hidden = grazing;
+  $('grazing-depth').hidden = !grazing;
   updateSource();
   let next;
   try {
@@ -310,8 +335,9 @@ function renderReflections() {
   const layer = expected.layers.find(item => String(item.id) === chosen) ?? expected.layers[0];
   const {reflections, visibleCount, ewaldCount} = layer;
   const single = layer.mode === 'single';
+  const grazing = layer.geometry.surface.grazing;
   const elements = document.createDocumentFragment();
-  $('reflection-title').textContent = single ? 'Bragg spots' : 'Powder rings';
+  $('reflection-title').textContent = single ? 'Bragg spots' : grazing ? 'Powder arcs' : 'Powder rings';
   $('reflection-count').textContent = visibleCount;
   $('reflection-count').setAttribute('aria-label', visibleCount + ' visible reflections');
   $('reflection-position-heading').hidden = !single;
@@ -320,7 +346,7 @@ function renderReflections() {
   for (const reflection of reflections.slice(0, 300)) {
     const tr = document.createElement('tr');
     const hkl = document.createElement('td');
-    hkl.textContent = reflectionLabel(reflection.hkl);
+    hkl.textContent = reflectionText(reflection);
     const angle = document.createElement('td');
     angle.textContent = (reflection.angle * DEG).toFixed(2) + '°';
     const value = document.createElement('td');
@@ -364,10 +390,12 @@ function renderReflections() {
   const strongest = reflections.reduce((best, item) => item.recorded > (best?.recorded ?? 0) ? item : best, null);
   projection.hidden = !strongest;
   if (!strongest) return;
-  const hkl = reflectionLabel(strongest.hkl);
+  const hkl = reflectionText(strongest);
   if (single) {
     projection.textContent = strongest.major / strongest.minor < 1.01 ? hkl + ' is nearly round.' :
       hkl + ' major axis · ' + numberFormat.format(strongest.majorAngle) + '° from columns, clockwise positive.';
+  } else if (grazing) {
+    projection.textContent = hkl + ' · Arc on the illuminated side of the sample.';
   } else {
     const ratio = ringAxisRatio(layer.geometry, strongest.angle);
     projection.textContent = Number.isFinite(ratio) ?
@@ -395,7 +423,8 @@ function readPixel(col, row) {
   const index = pixelIndex(col, row);
   if (index < 0) return;
   const angle = angleAt(geometry, col, row);
-  const q = 4 * Math.PI * Math.sin(angle / 2) / DETECTOR.wavelength;
+  const {wavelength, line} = expected.layers[0].profile;
+  const q = 4 * Math.PI * Math.sin(angle / 2) / wavelength;
   let intensity = counts(displayedPixels[index]) + ' photons';
   if (viewMask[index]) {
     intensity = 'Masked';
@@ -408,22 +437,26 @@ function readPixel(col, row) {
   const view = detectorViewPixel(col, row, rotated);
   const detectorPosition = 'Col ' + col + ' · Row ' + row;
   const position = rotated ? detectorPosition + ' · View (' + view.col + ', ' + view.row + ')' : detectorPosition;
-  $('pixel-readout').textContent = position + ' · 2θ ' + (angle * DEG).toFixed(2) +
-    '° · q ' + q.toFixed(3) + ' Å⁻¹ · ' + intensity;
+  const exit = geometry.surface.grazing ? ' · αf ' + numberFormat.format(sampleExitAngleAt(geometry, col, row)) + '°' : '';
+  $('pixel-readout').textContent = position + ' · 2θ ' + (angle * DEG).toFixed(2) + '°' + exit +
+    ' · q ' + (line === 'effective' ? '' : XRAY_LINES[line].label + ' ') + q.toFixed(3) + ' Å⁻¹ · ' + intensity;
   showPosition('pixel-guide', col, row);
 }
 
 function renderBeam() {
   const point = expected?.beam;
+  const grazing = geometry.surface?.grazing;
+  const markerName = grazing ? 'Incident axis' : 'Direct beam';
+  $('beam-toggle-label').textContent = grazing ? 'Show incident-axis marker' : 'Show direct-beam marker';
   $('beam-guide').hidden = true;
   $('beam-width').hidden = true;
   if (!point) {
-    $('beam-position').textContent = 'Direct beam does not intersect the detector face.';
+    $('beam-position').textContent = markerName + ' does not intersect the detector face.';
     return;
   }
   const index = pixelIndex(point.col, point.row);
   if (index < 0) {
-    $('beam-position').textContent = 'Direct beam outside the frame.';
+    $('beam-position').textContent = markerName + ' outside the frame.';
     return;
   }
   $('beam-position').textContent = 'Col ' + point.col.toFixed(1) + ' · Row ' + point.row.toFixed(1) +
@@ -447,6 +480,7 @@ function setDetectorSignal(value) {
 }
 
 function updateDetectorView() {
+  zoom.reset();
   $('detector-workspace').dataset.rotated = String(isDetectorRotated());
   if (expected) {
     renderBeam();
@@ -509,7 +543,8 @@ function renderResult(response, request) {
   expected = response;
   settings = request.settings;
   viewMask = request.mask;
-  geometry = detectorGeometry(settings);
+  geometry = expected.layers[0].geometry;
+  const {grazing, incidence} = geometry.surface;
   sampled = null;
   const materialName = settings.material === 'custom' ? 'Custom' : MATERIALS[settings.material].name;
   $('pattern-title').textContent = materialName + (settings.mode === 'powder' ? ' powder' : ' single crystal');
@@ -526,6 +561,8 @@ function renderResult(response, request) {
   $('bragg-escaped').textContent = counts(expected.braggEscaped);
   $('bragg-recorded').textContent = counts(expected.braggRecorded);
   $('beam-recorded').textContent = counts(expected.beamSignal.recorded);
+  $('beam-recorded-row').hidden = false;
+  $('film-count-row').hidden = !grazing;
   $('background-recorded-label').firstChild.nodeValue = settings.source === 'pxs' ? 'PXS diffuse background ' : 'Tube background ';
   $('background-recorded').textContent = counts(expected.background.recorded);
   const spurious = expected.spuriousSpot;
@@ -535,16 +572,36 @@ function renderResult(response, request) {
     'Detector column ' + spotWidthFormat.format(spurious.point.col) + ', row ' + spotWidthFormat.format(spurious.point.row) : '';
   $('bragg-yield').textContent = percentage(expected.braggFraction);
   $('mask-loss').textContent = counts(expected.maskLoss);
-  const {mu, crystalDensity, bulkDensity, massCoefficient, directTransmission, directLoss} = expected.sample;
+  const {mu, crystalDensity, bulkDensity, massCoefficient, thicknessMm, directTransmission, directLoss} = expected.sample;
+  const spectrum = sourceSpectrum(settings);
+  $('spectrum-summary').textContent = spectrum.length === 1 && spectrum[0].id === 'effective' ?
+    spectrum[0].wavelength + ' Å' : spectrum.map(line => line.label).join(' + ');
+  $('spectrum-summary').title = spectrum.map(line => line.label + ' ' + line.wavelength + ' Å · ' + percentage(line.weight)).join('\n');
+  $('sample-mu-label').textContent = (settings.attenuationKind === 'total' ? 'Total μ' : 'Photoelectric μ') +
+    (spectrum.length > 1 ? ' · ' + spectrum[0].label : '');
   $('sample-mu').textContent = counts(mu) + ' mm⁻¹';
   $('sample-density').textContent = exposureFormat.format(crystalDensity) + ' g/cm³';
   $('bulk-density').textContent = exposureFormat.format(bulkDensity) + ' g/cm³';
   $('sample-mass-coefficient').textContent = counts(massCoefficient) + ' cm²/g';
+  $('direct-transmission-label').textContent = grazing ? 'Direct incl. bypass' : 'Direct beam transmitted';
   $('direct-transmission').textContent = percentage(directTransmission);
   $('direct-loss').textContent = percentage(directLoss);
   $('bragg-loss').textContent = percentage(expected.braggLoss);
+  $('gas-transmission-label').textContent = 'Direct beam through ' + settings.gas;
+  $('gas-transmission').textContent = percentage(expected.gasDirectTransmission);
+  $('gas-transmission-row').hidden = false;
+  if (grazing) {
+    const {film,miss,meanPath,filmIncoming}=expected.footprint;
+    $('film-hit').textContent = percentage(film);
+    $('film-count').textContent = counts(filmIncoming);
+    $('stack-miss').textContent = percentage(miss);
+    $('direct-left').textContent = percentage(directTransmission);
+    $('grazing-path').textContent = film ? counts(meanPath*1000)+' µm' : 'No overlap';
+    $('grazing-penetration').textContent = !incidence ? 'Edge entry' : mu ? counts(incidence / mu * 1000) + ' µm' : 'Unbounded';
+  }
+  const pose = grazing ? ' · Grazing ' + exposureFormat.format(settings.grazingAngle) + '°' : '';
   $('geometry-summary').textContent = numberFormat.format(settings.distance) + ' mm · Arm ' +
-    numberFormat.format(settings.arm) + '° · ' + formatExposure(settings.frames) + ' total';
+    numberFormat.format(settings.arm) + '°' + pose + ' · ' + formatExposure(settings.frames) + ' total';
   planning.update(response, settings);
   const reflecting = setReflectionLayers($('reflection-layer'), expected);
   $('reflection-layer-field').hidden = reflecting.length <= 1;
@@ -554,6 +611,7 @@ function renderResult(response, request) {
   draw();
   status('Frame updated');
   $('export').disabled = false;
+  $('share-open').disabled = false;
   $('reflection-open').disabled = false;
   setRockingAvailable(settings.mode === 'single' && expected.reflections.length > 0);
 }
@@ -579,6 +637,7 @@ worker.onmessage = ({data}) => {
         message.hidden = false;
         status('Orientation unchanged');
         $('export').disabled = !expected;
+        $('share-open').disabled = !expected;
         $('reflection-open').disabled = !expected;
         setRockingAvailable(settings.mode === 'single' && Boolean(expected?.reflections.length));
         planning.update(expected, settings);
@@ -640,6 +699,7 @@ function updateElementFields(sites) {
   const elements = new Set(sites.map(parseSite).filter(site => site.occupancy > 0).map(site => site.element));
   const edited = elementEdits.get(field('material').value);
   const list = document.createDocumentFragment();
+  const {line, attenuationKind} = attenuationSettings();
   elementFields.clear();
   for (const element of elements) {
     const label = document.createElement('label');
@@ -652,7 +712,7 @@ function updateElementFields(sites) {
     input.min = '0';
     input.step = 'any';
     input.dataset.element = element;
-    input.placeholder = counts(ATOMIC_ATTENUATION[element][4]);
+    input.placeholder = counts(massAttenuation(element, attenuationKind, line));
     input.value = edited?.get(element) ?? '';
     input.setAttribute('aria-label', element + ' mass absorption coefficient (cm²/g)');
     label.append(name, input);
@@ -705,7 +765,7 @@ form.addEventListener('change', event => {
   if (name === 'attenuationMode') {
     if (value === 'manual' && field('manualMu').value === '') {
       try {
-        const automatic = sampleAttenuation(readSettings('auto'));
+        const automatic = sampleAttenuation({...readSettings('auto'), ...attenuationSettings()});
         field('manualMu').value = Number(automatic.mu.toPrecision(9));
       } catch {
         // Leave the field ready for a measured coefficient when the automatic values are incomplete.
@@ -724,7 +784,11 @@ form.addEventListener('change', event => {
     detectorView.value = detectorViewEdits.get(value) ?? 'native';
     updateDetectorView();
     queue('simulate', true);
-  } else if (name === 'mode') {
+  } else if (name === 'alphaSpectrum' || name === 'attenuationKind') {
+    updateElementFields(currentModel().sites);
+    syncAttenuationControls();
+    queue('simulate', true);
+  } else if (['mode', 'gas', 'includeBeta', 'geometryMode'].includes(name)) {
     queue('simulate', true);
   }
 });
@@ -760,6 +824,7 @@ $('show-beam').addEventListener('change', () => {
   if (expected) renderBeam();
 });
 
+const zoom = detectorZoom($('image-area'),isDetectorRotated);
 $('image-area').addEventListener('pointermove', event => {
   const rect = canvas.getBoundingClientRect();
   const col = Math.max(0, Math.min(DETECTOR.width - 1, Math.floor((event.clientX - rect.left) / rect.width * DETECTOR.width)));
@@ -777,10 +842,12 @@ $('image-area').addEventListener('keydown', event => {
   const direction = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];
   if (!direction) return;
   event.preventDefault();
-  const start = selectedPixel ?? {col: 515, row: 807};
+  const centre=zoom.centre();
+  const start = selectedPixel ?? detectorViewPixel(centre.col,centre.row,isDetectorRotated());
   const step = (event.shiftKey ? 20 : 1) * (isDetectorRotated() ? -1 : 1);
   const col = Math.max(0, Math.min(DETECTOR.width - 1, start.col + direction[0] * step));
   const row = Math.max(0, Math.min(DETECTOR.height - 1, start.row + direction[1] * step));
+  zoom.reveal(detectorViewPixel(col,row,isDetectorRotated()));
   readPixel(col, row);
 });
 
@@ -864,7 +931,7 @@ $('pxs-reference-pose').addEventListener('click', () => {
   queue('simulate', true);
 });
 
-$('reset').addEventListener('click', () => {
+function resetSetup() {
   form.reset();
   planning.reset();
   exposureInput = 'frames';
@@ -873,12 +940,13 @@ $('reset').addEventListener('click', () => {
   fluxEdits.clear();
   backgroundEdits.clear();
   detectorViewEdits.clear();
+  customStructure = loadCustomStructure();
   useSourceFlux();
   elementEdits.clear();
   updateMaterial();
   syncAttenuationControls();
   for (const detail of form.querySelectorAll('details')) detail.open = false;
-  setDetectorSignal('expected');
+  setDetectorSignal('counts');
   $('scale').value = 'log';
   detectorView.value = 'native';
   detectorBinning.value = DEFAULT_BIN_SIZE;
@@ -891,8 +959,154 @@ $('reset').addEventListener('click', () => {
   maskGeneration++;
   pendingMask = null;
   syncMask();
+}
+
+$('reset').addEventListener('click', () => {
+  restoreRequest++;
+  form.inert = false;
+  if (location.hash.startsWith('#setup=')) history.replaceState(null, '', location.pathname + location.search);
+  $('setup-load-error').hidden = true;
+  resetSetup();
 });
 
+function controlValue(control) {
+  return control.type === 'checkbox' ? control.checked : control.value;
+}
+
+function restoreControl(control, value) {
+  if (control.type === 'checkbox') {
+    if (typeof value !== 'boolean') throw Error('Invalid checkbox setting.');
+    control.checked = value;
+    return;
+  }
+  if (typeof value !== 'string' || value.length > 64) throw Error('Invalid control setting.');
+  control.value = value;
+  if (control.value !== value) throw Error('Unsupported control value.');
+}
+
+function captureSetup() {
+  const {substrates: layers, elementCoefficients} = readSettings();
+  const usesCustom = field('material').value === 'custom' || layers.some(layer => layer.material === 'custom');
+  return {
+    inputs: Object.fromEntries(setupFields.map(name => [name, controlValue(field(name))])),
+    view: Object.fromEntries(viewFields.map(id => [id, controlValue($(id))])),
+    structure: usesCustom ? customStructure : null,
+    layers: layers.map(({structure, ...layer}) => layer),
+    elementCoefficients: elementCoefficients ?? {},
+    orientation: {axes: orientationAxes === labAxes ? 'lab' : 'cradle', angles: orientationAxes.map(name => orientationValues.get(name))},
+    exposureInput, seed, signal: mode, reflectionLayer: $('reflection-layer').value,
+    planning: planning.share(),
+  };
+}
+
+function restoreSetup(saved, sharedMask) {
+  const {inputs, view, structure, layers, elementCoefficients, orientation: angles, planning: planner} = saved;
+  if (!['expected', 'counts'].includes(saved.signal) || !['frames', 'seconds'].includes(saved.exposureInput) ||
+      !Number.isSafeInteger(saved.seed) || saved.seed < 0 ||
+      typeof saved.reflectionLayer !== 'string') throw Error('Invalid simulation settings.');
+  if (!['lab', 'cradle'].includes(angles.axes) || !Array.isArray(angles.angles) || angles.angles.length !== 3 ||
+      angles.angles.some(value => !Number.isFinite(value) || Math.abs(value) > 360)) throw Error('Invalid orientation.');
+  if (structure) {
+    validateCell(structure.cell, spaceGroup(structure.group));
+    if (!Array.isArray(structure.sites) || !structure.sites.map(parseSite).some(site => site.occupancy > 0)) {
+      throw Error('Invalid custom crystal structure.');
+    }
+    customStructure = structure;
+  }
+  restoreControl(field('material'), inputs.material);
+  if (!structure && inputs.material === 'custom') throw Error('The custom structure is missing.');
+  updateMaterial();
+  for (const name of setupFields) restoreControl(field(name), inputs[name] ?? legacyGeometryFields[name]);
+  orientationAxes = angles.axes === 'lab' ? labAxes : cradleAxes;
+  writeOrientation(Object.fromEntries(orientationAxes.map((name, index) => [name, angles.angles[index]])));
+  linkOrientation();
+  updateExposureFields(field(saved.exposureInput));
+  elementEdits.set(inputs.material, new Map(Object.entries(elementCoefficients).map(([element, value]) => {
+    if (!Number.isFinite(value) || value < 0) throw Error('Invalid elemental attenuation.');
+    return [element, String(value)];
+  })));
+  updateElementFields(currentModel().sites);
+  syncAttenuationControls();
+  substrates.restore(layers);
+  if (!planner || typeof planner.coverage !== 'string' || (planner.angle !== null && typeof planner.angle !== 'string') ||
+      typeof planner.reflection !== 'string') throw Error('Invalid exposure planner settings.');
+  planning.restore(planner);
+  for (const id of viewFields) restoreControl($(id), view[id]);
+  readSettings();
+  seed = saved.seed;
+  fluxEdits.set(inputs.source, field('flux').valueAsNumber);
+  backgroundEdits.set(inputs.source, field('backgroundScale').valueAsNumber);
+  detectorViewEdits.set(inputs.source, detectorView.value);
+  setDetectorSignal(saved.signal);
+  zoom.reset();
+  $('detector-workspace').dataset.rotated = String(isDetectorRotated());
+  $('reflection-layer').append(new Option('', saved.reflectionLayer));
+  $('reflection-layer').value = saved.reflectionLayer;
+  maskGeneration++;
+  $('mask-convention').value = 'nonzero';
+  pendingMask = sharedMask ? {name: 'Shared pixel mask', values: sharedMask} : null;
+  syncMask();
+}
+
+async function loadSetupFromUrl() {
+  const request = ++restoreRequest;
+  const errorMessage = $('setup-load-error');
+  errorMessage.hidden = true;
+  if (!location.hash.startsWith('#setup=')) {
+    form.inert = false;
+    if (!expected) queue('simulate', true);
+    return;
+  }
+  form.inert = true;
+  $('share-open').disabled = true;
+  status('Loading shared setup', 'working');
+  try {
+    const restored = await decodeSetup(location.hash);
+    if (request === restoreRequest) restoreSetup(restored.setup, restored.mask);
+  } catch {
+    if (request !== restoreRequest) return;
+    errorMessage.textContent = 'This setup link could not be opened. The simulator has loaded its default settings.';
+    errorMessage.hidden = false;
+    resetSetup();
+  } finally {
+    if (request === restoreRequest) form.inert = false;
+  }
+}
+
+$('share-open').addEventListener('click', async () => {
+  const dialog = $('share-dialog');
+  const input = $('setup-url');
+  const copy = $('share-copy');
+  const message = $('share-message');
+  input.value = '';
+  copy.disabled = true;
+  message.textContent = 'Preparing link';
+  dialog.showModal();
+  try {
+    input.value = await encodeSetup(captureSetup(), extraMask, location.href);
+    history.replaceState(null, '', input.value);
+    copy.disabled = false;
+    message.textContent = '';
+  } catch (error) {
+    message.textContent = error.message;
+  }
+});
+
+$('share-copy').addEventListener('click', async () => {
+  const input = $('setup-url');
+  try {
+    await navigator.clipboard.writeText(input.value);
+    $('share-message').textContent = 'Link copied';
+  } catch {
+    input.select();
+    $('share-message').textContent = 'The link is selected. Use your keyboard to copy it.';
+  }
+});
+
+window.addEventListener('hashchange', loadSetupFromUrl);
+
+setDetectorSignal('counts');
+detectorBinning.value = DEFAULT_BIN_SIZE;
 populateMaterials();
 field('frames').max = MAX_EXPOSURE_FRAMES;
 field('seconds').max = MAX_EXPOSURE_FRAMES / FRAMES_PER_SECOND;
@@ -900,4 +1114,4 @@ setLabOrientation(DEFAULTS);
 useSourceFlux();
 updateMaterial();
 syncAttenuationControls();
-queue('simulate', true);
+loadSetupFromUrl();

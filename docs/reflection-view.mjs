@@ -2,6 +2,7 @@ import {DEG, DETECTOR, angleAt} from './geometry.mjs';
 import {cagliotiParameters} from './line-width.mjs';
 import {drawCaglioti, drawIncidence} from './diffraction-plots.mjs';
 import {formatExposure} from './exposure.mjs';
+import {XRAY_LINES, reflectionKey} from './xray-source.mjs';
 
 const $ = id => document.getElementById(id);
 const pageSize = 40;
@@ -10,6 +11,10 @@ const angles = new Intl.NumberFormat('en-US', {maximumFractionDigits: 3});
 const widthsInPixels = new Intl.NumberFormat('en-US', {maximumFractionDigits: 2});
 
 export const reflectionLabel = hkl => '(' + hkl.join(' ').replaceAll('-', '−') + ')';
+
+export function reflectionText({hkl, line}) {
+  return reflectionLabel(hkl) + (line && line !== 'effective' ? ' · ' + XRAY_LINES[line].label : '');
+}
 
 export function spotPosition({col, row}) {
   return '(' + col.toFixed(1) + ', ' + row.toFixed(1) + ')';
@@ -63,16 +68,24 @@ export function setupReflectionAnalysis() {
 
   function draw() {
     if (!dialog.open || !report) return;
-    const {reflections, coefficients, angleLimit, single, nearestPlane} = report;
+    const {reflections, profile, angleLimit, single, nearestPlane} = report;
     const active = reflections[selected];
+    const line = XRAY_LINES[active?.line ?? profile.line];
+    const coefficients = cagliotiParameters({...profile, wavelength: line.wavelength});
     drawCaglioti(chart, coefficients, angleLimit, reflections, active);
+    for (const [name, value] of Object.entries(coefficients)) {
+      $('caglioti-' + name).textContent = number(value) + ' °²';
+    }
+    $('width-context').textContent = 'Curve for ' + line.label + ' at ' + line.wavelength + ' Å. ' +
+      (single ? 'The projected spot also includes mosaicity, beam footprint and detector blur.' :
+        'The markers show modeled widths at the active wavelengths.');
     chart.setAttribute('aria-label', 'Caglioti radial FWHM versus 2θ' +
-      (active ? '. Selected ' + reflectionLabel(active.hkl) + ' at ' + number(active.angle * DEG) + ' degrees' : ''));
+      (active ? '. Selected ' + reflectionText(active) + ' at ' + number(active.angle * DEG) + ' degrees' : ''));
 
     const selectedWidth = $('selected-width');
     selectedWidth.hidden = !active;
     if (active) {
-      selectedWidth.textContent = reflectionLabel(active.hkl) + ' · ' + number(active.angle * DEG) + '° 2θ · ' +
+      selectedWidth.textContent = reflectionText(active) + ' · ' + number(active.angle * DEG) + '° 2θ · ' +
         number(active.radialFwhm ?? active.fwhm) + '° radial FWHM';
     }
     if (!single) return;
@@ -125,7 +138,7 @@ export function setupReflectionAnalysis() {
       const button = document.createElement('button');
       button.type = 'button';
       button.dataset.reflection = String(i);
-      button.textContent = reflectionLabel(r.hkl);
+      button.textContent = reflectionText(r);
       label.append(button);
       row.append(label);
       const values = [number(r.angle * DEG), r.d.toFixed(4), number(r.radialFwhm ?? r.fwhm)];
@@ -155,7 +168,7 @@ export function setupReflectionAnalysis() {
     const button = event.target.closest('button[data-reflection]');
     if (!button) return;
     selected = Number(button.dataset.reflection);
-    lastSelection = {sample: report.sample, hkl: reflectionLabel(report.reflections[selected].hkl)};
+    lastSelection = {sample: report.sample, reflection: reflectionKey(report.reflections[selected])};
     showSelection();
   });
   previous.addEventListener('click', () => {
@@ -174,11 +187,10 @@ export function setupReflectionAnalysis() {
     const layer = reflectingLayers.find(item => String(item.id) === layerField.value) ?? reflectingLayers[0];
     const {reflections, nearestPlane, profile, geometry} = layer;
     const single = layer.mode === 'single';
-    const coefficients = cagliotiParameters(profile);
     const sample = layer.id + '/' + layer.name + '/' + layer.mode;
-    report = {reflections, coefficients, angleLimit: upperAngle(geometry, reflections), single, nearestPlane, sample};
+    report = {reflections, profile, angleLimit: upperAngle(geometry, reflections), single, nearestPlane, sample};
     const remembered = lastSelection?.sample === sample ?
-      reflections.findIndex(r => reflectionLabel(r.hkl) === lastSelection.hkl) : -1;
+      reflections.findIndex(r => reflectionKey(r) === lastSelection.reflection) : -1;
     selected = remembered;
     if (remembered < 0) {
       selected = reflections.reduce((best, r, i) => best < 0 || r.recorded > reflections[best].recorded ? i : best, -1);
@@ -190,12 +202,6 @@ export function setupReflectionAnalysis() {
     $('analysis-position-note').hidden = !single;
     $('spot-position-heading').hidden = !single;
     $('spot-profile-heading').hidden = !single;
-    $('width-context').textContent = single ?
-      'The curve shows radial angular broadening before detector projection. The spot ellipse also includes mosaicity, beam footprint and detector blur.' :
-      'The curve includes the instrument width, pixel pitch, divergence, crystallite size and microstrain. Dots mark the modeled rings on active pixels.';
-    for (const [name, value] of Object.entries(coefficients)) {
-      $('caglioti-' + name).textContent = number(value) + ' °²';
-    }
     const empty = $('analysis-empty');
     empty.hidden = reflections.length > 0;
     empty.textContent = single ? 'No spot centers are visible for this frame.' : 'No rings contribute to active pixels in this frame.';

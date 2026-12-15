@@ -52,7 +52,7 @@ function selectMaterial(card) {
   syncFields(card);
 }
 
-export function setupSubstrates({getCustomStructure, update}) {
+export function setupSubstrates({getCustomStructure, attenuationSettings, update}) {
   const list = document.getElementById('substrate-list');
   const add = document.getElementById('substrate-add');
   const template = document.getElementById('substrate-template');
@@ -79,9 +79,9 @@ export function setupSubstrates({getCustomStructure, update}) {
     for (const option of list.querySelectorAll('option[value="custom"]')) option.disabled = !getCustomStructure();
   }
 
-  add.addEventListener('click', () => {
+  function append(materialId, id = 'substrate-' + ++serial) {
     const card = template.content.firstElementChild.cloneNode(true);
-    card.dataset.layerId = 'substrate-' + ++serial;
+    card.dataset.layerId = id;
     const material = field(card, 'material');
     material.append(
       optionGroup('Absorbing supports', ABSORBING_SUBSTRATES),
@@ -89,12 +89,18 @@ export function setupSubstrates({getCustomStructure, update}) {
       optionGroup('More crystalline materials', furtherPresets),
       new Option('Saved custom lattice', 'custom'),
     );
-    material.value = 'borosilicate';
+    material.value = materialId;
+    if (!material.value || (materialId === 'custom' && !getCustomStructure())) throw Error('Invalid substrate material.');
     selectMaterial(card);
     list.append(card);
+    return card;
+  }
+
+  add.addEventListener('click', () => {
+    const card = append('borosilicate');
     refreshCustom();
     renumber();
-    material.focus({preventScroll: true});
+    field(card, 'material').focus({preventScroll: true});
     update(true);
   });
 
@@ -132,7 +138,7 @@ export function setupSubstrates({getCustomStructure, update}) {
         const structure = material === 'custom' ? getCustomStructure() : MATERIALS[material];
         try {
           const preset = substrateAttenuation({...structure?.cell, material, structure, attenuationMode: 'auto',
-            thickness: field(card, 'thickness').valueAsNumber, packing: field(card, 'packing').valueAsNumber});
+            ...attenuationSettings(), thickness: field(card, 'thickness').valueAsNumber, packing: field(card, 'packing').valueAsNumber});
           manual.value = Number(preset.mu.toPrecision(8));
         } catch {
           // A manual input is usable even if the automatic coefficient cannot be calculated.
@@ -165,7 +171,35 @@ export function setupSubstrates({getCustomStructure, update}) {
     });
   }
 
-  return {read, refreshCustom, reset() { list.replaceChildren(); }};
+  function restore(layers) {
+    if (!Array.isArray(layers)) throw Error('Invalid substrate stack.');
+    const ids = new Set();
+    list.replaceChildren();
+    for (const layer of layers) {
+      if (!/^substrate-[1-9]\d{0,7}$/.test(layer.id) || ids.has(layer.id)) throw Error('Invalid substrate identifier.');
+      ids.add(layer.id);
+      serial = Math.max(serial, Number(layer.id.slice(10)));
+      const card = append(layer.material, layer.id);
+      for (const input of card.querySelectorAll('[data-layer-field]')) {
+        const key = input.dataset.layerField;
+        if (!Object.hasOwn(layer, key)) continue;
+        const value = layer[key];
+        if (input.tagName === 'SELECT') {
+          if (![...input.options].some(option => option.value === value)) throw Error('Invalid substrate selection.');
+        } else if (!Number.isFinite(value)) {
+          throw Error('Invalid substrate value.');
+        }
+        input.value = value;
+      }
+      if (layer.material === 'customAbsorber') field(card, 'attenuationMode').value = 'manual';
+      syncFields(card);
+    }
+    refreshCustom();
+    renumber();
+    read();
+  }
+
+  return {read, restore, refreshCustom, reset() { list.replaceChildren(); }};
 }
 
 export function renderSubstrateReadouts(layers, counts, units) {

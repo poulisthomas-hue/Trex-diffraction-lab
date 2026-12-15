@@ -1,9 +1,15 @@
-import {ATOMIC_ATTENUATION} from './atomic-attenuation.mjs';
+import {ATOMIC_ATTENUATION, LINE_ATTENUATION} from './atomic-attenuation.mjs';
 import {parseSite, siteMultiplicity, spaceGroup, validateCell} from './crystal-structure.mjs';
 import {selectedStructure} from './materials.mjs';
 
 // Avogadro's constant multiplied by one cubic ångström in cubic centimetres.
 export const AVOGADRO_ANGSTROM = 0.602214076;
+
+export function massAttenuation(element, kind, line = 'effective') {
+  const photoelectric = kind !== 'total';
+  return LINE_ATTENUATION[line]?.[element]?.[photoelectric ? 1 : 0] ??
+    ATOMIC_ATTENUATION[element][photoelectric ? 4 : 3];
+}
 
 export function sampleAttenuation(settings) {
   const structure = selectedStructure(settings);
@@ -28,9 +34,10 @@ export function sampleAttenuation(settings) {
   let cellMass = 0;
   let cellAttenuation = 0;
   for (const [element, amount] of atoms) {
-    const [, , atomicMass, , photoelectricCoefficient] = ATOMIC_ATTENUATION[element];
+    const atomicMass = ATOMIC_ATTENUATION[element][2];
     const mass = amount * atomicMass;
-    const absorption = (manual ? null : settings.elementCoefficients?.[element]) ?? photoelectricCoefficient;
+    const absorption = (manual ? null : settings.elementCoefficients?.[element]) ??
+      massAttenuation(element, settings.attenuationKind, settings.line);
     if (!Number.isFinite(absorption) || absorption < 0) throw Error('Enter a non-negative mass absorption coefficient for ' + element + '.');
     cellMass += mass;
     cellAttenuation += mass * absorption;
@@ -47,24 +54,32 @@ function integralLength(thickness, rate) {
   return rate === 0 ? thickness : -Math.expm1(-thickness * rate) / rate;
 }
 
-export function slabInteraction(sample, braggRate) {
-  const {thicknessMm: thickness, mu} = sample;
+export function slabInteraction(sample, braggRate, incidence = 1) {
+  const {mu} = sample;
+  const thickness = incidence ? sample.thicknessMm / incidence : 0;
   const entryRate = mu + braggRate;
   const path = integralLength(thickness, entryRate);
   return {
-    mu, entryRate, thickness, path,
+    mu, braggRate, entryRate, thickness, path, incidence,
     generated: braggRate * path,
     directTransmission: Math.exp(-thickness * entryRate),
     directLoss: -Math.expm1(-thickness * entryRate),
   };
 }
 
-// Integrate the incident intensity times the exit transmission over the slab.
-// On entry, absorption and Bragg scattering remove photons from the direct beam.
-export function braggExitLength({mu, entryRate, thickness, path}, cosine) {
+// Integrate along the incident ray. Perpendicular depth is incidence × ray length.
+// A negative projection on the inward normal leaves through the illuminated face.
+export function braggExitLength({mu, entryRate, thickness, path, incidence, tables}, cosine) {
+  if (tables) {
+    const row=tables[cosine<0?0:1];
+    const x=Math.max(0,-48*Math.log(Math.abs(cosine)));
+    if (x>=1024) return 0;
+    const i=Math.floor(x);
+    return row[i]+(row[i+1]-row[i])*(x-i);
+  }
   if (!mu || !thickness) return path;
   if (Math.abs(cosine) < 1e-12) return 0;
-  const exitRate = mu / Math.abs(cosine);
+  const exitRate = mu * incidence / Math.abs(cosine);
   if (cosine < 0) return integralLength(thickness, entryRate + exitRate);
   return Math.exp(-Math.min(entryRate, exitRate) * thickness) *
     integralLength(thickness, Math.abs(entryRate - exitRate));

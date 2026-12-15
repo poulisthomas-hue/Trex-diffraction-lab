@@ -37,8 +37,8 @@
         <h2 id="contents-title">Contents</h2>
         <ul>
           <li><a href="#quick-start">Quick start</a></li>
-          <li><a href="#x-ray-sources">X-ray sources and background</a></li>
-          <li><a href="#geometry">Detector geometry</a></li>
+          <li><a href="#x-ray-sources">Source, spectrum and background</a></li>
+          <li><a href="#geometry">Measurement geometry</a></li>
           <li><a href="#samples">Samples and custom structures</a></li>
           <li><a href="#powder">Powder rings</a></li>
           <li><a href="#single-crystal">Single-crystal spots</a></li>
@@ -48,6 +48,7 @@
           <li><a href="#detector-frame">Detector image and pixel masks</a></li>
           <li><a href="#analysis">Reflection analysis and rocking curves</a></li>
           <li><a href="#photon-budget">Photon budget</a></li>
+          <li><a href="#sharing">Share a setup</a></li>
           <li><a href="#troubleshooting">Troubleshooting</a></li>
         </ul>
       </nav>
@@ -61,14 +62,16 @@
             <li>Click <strong>Reset</strong> for the default LaB₆ powder, 10 µm sample thickness, and no substrates or additional mask.</li>
             <li>Choose <strong>PXS</strong>, then click <strong>Use PXS reference pose</strong>. Leave the incident flux at 220 photons/ms and the background scale at 1×. The reference pose sets the distance to 65 mm.</li>
             <li>In <strong>2D visibility</strong>, select the <strong>(1 1 0)</strong> ring at about 30.416°. Set <strong>Binning</strong> to <strong>8 × 8</strong> and leave <strong>Target ring coverage</strong> at 50%.</li>
-            <li>Click <strong>Use exposure</strong>. The suggested time is about <strong>388 s</strong> and the image switches to <strong>Photon counts</strong> at that exposure. At 4 × 4 binning the same target takes about 699 s in this model.</li>
+            <li>Click <strong>Use exposure</strong>. The suggested time is about <strong>465 s</strong> and the image switches to <strong>Photon counts</strong> at that exposure. At 4 × 4 binning the same target takes about 831 s in this model.</li>
           </ol>
           <p class="manual-callout">To try a crystal, select <strong>Single crystal</strong>, click <strong>Align a spot</strong>, then open <strong>Rocking curve</strong>. Drag the angle slider to see the spot’s response to rotation.</p>
         </section>
 
         <section id="x-ray-sources" aria-labelledby="source-title">
-          <h2 id="source-title">X-ray sources and background</h2>
-          <p>Both sources use the fixed Cu Kα wavelength of 1.5421 Å, about 8.04 keV. <strong>Incident flux</strong> is the number of photons delivered to the sample per 1 ms cycle. You can type a different flux or restore the source’s value with <strong>Use nominal</strong>.</p>
+          <h2 id="source-title">Source, spectrum and background</h2>
+          <p><strong>Incident flux</strong> is the total number of photons delivered to the sample per 1 ms cycle. You can type a different flux or restore the source’s value with <strong>Use nominal</strong>.</p>
+          <p>The default <strong>Effective Kα</strong> uses the original 1.5421 Å wavelength. Choose <strong>Kα₁ + Kα₂</strong> to split the Kα intensity 2:1 between 1.54056 Å and 1.54439 Å. <strong>Kα₁ only</strong> uses 1.54056 Å. The angular separation increases with 2θ. Resolving the two components depends on peak width and binning.</p>
+          <p>Enable <strong>Include Cu Kβ</strong> for an unfiltered or partially filtered beam. The 1.39222 Å line defaults to 15% of the combined Kα flux. Adjust the ratio for your optics. For example, 15% gives Kβ a fraction of 15/115 of the incident photons. The source control keeps the total flux fixed and distributes it across the lines. These are configurable line ratios for both source modes. <a href="https://doi.org/10.1103/PhysRevA.56.4554" target="_blank" rel="noopener">Copper emission measurements</a></p>
           <div class="manual-table">
             <table>
               <thead><tr><th scope="col">Source</th><th scope="col">Nominal flux</th><th scope="col">Background at 1×</th></tr></thead>
@@ -79,12 +82,15 @@
             </table>
           </div>
           <p><strong>Background scale</strong> multiplies the selected source’s diffuse background and, for PXS, its spurious spot. Set it to 0 to turn those terms off. They also scale with the incident flux and exposure. At the PXS reference pose, the spurious spot is near detector column 326.7, row 1185.7, in the lower left in <strong>Detector order</strong>.</p>
-          <p>The <strong>direct beam</strong> is calculated separately. Its peak position and width depend on the installed geometry and source profile. Its intensity follows transmission through the main sample and all substrates, the detector response, and the pixel mask. Open <strong>Tube calibration</strong> or <strong>PXS calibration</strong> for the measured rates, beam widths, reference poses, and calibration assumptions. PXS rates are normalized per 1 ms cycle, with the measured detector gate described in the calibration dialog.</p>
+          <p>The <strong>direct beam</strong> is calculated separately. Its peak position and width depend on geometry and source profile. Its intensity follows transmission through the sample, substrates and gas, silicon efficiency, and the pixel mask. Calibrated backgrounds and the PXS spot are already expressed in detector counts. Open <strong>Tube calibration</strong> or <strong>PXS calibration</strong> for the measured rates, beam widths, reference poses, and calibration assumptions.</p>
         </section>
 
         <section id="geometry" aria-labelledby="geometry-title">
-          <h2 id="geometry-title">Detector geometry</h2>
+          <h2 id="geometry-title">Measurement geometry</h2>
+          <p>Choose <strong>Transmission</strong> for a beam perpendicular to the sample. Choose <strong>Grazing incidence</strong> for a flat film or surface with the detector collecting diffraction from the illuminated side. Set <strong>Incidence angle αᵢ</strong> in degrees from the sample surface. The default grazing angle is 1°. At a centered pose in detector order, the illuminated side projects above the sample plane.</p>
+          <p>Grazing incidence works with powders and single crystals. Parts of powder cones appear as arcs. For a crystal, the orientation controls still specify the lattice in lab coordinates. Set them to match the lattice orientation of the film or choose <strong>Align a spot</strong>. The detector arm, distance and face tilt remain independent controls.</p>
           <p>The PSI JUNGFRAU 1.5M frame has 1,030 columns and 1,614 rows, with 75 µm pixels and a 320 µm silicon sensor. The detector model projects rays onto the configured face and accounts for pixel solid angle, silicon efficiency, and the mask.</p>
+          <p>Choose <strong>Air</strong>, <strong>Helium</strong>, or <strong>Vacuum</strong> under <strong>Sample-to-detector path</strong>. Air is the default. At 20 °C and 1 atm, an 86 mm path transmits about 90% of 8.04 keV photons in dry air and 99.96% in helium. Vacuum transmits 100%. Each wavelength uses its own attenuation coefficient and each outgoing ray uses its own path length. <a href="https://pml.nist.gov/PhysRefData/XrayMassCoef/ComTab/air.html" target="_blank" rel="noopener">NIST dry air</a> · <a href="https://pml.nist.gov/PhysRefData/XrayMassCoef/ElemTab/z02.html" target="_blank" rel="noopener">NIST helium</a></p>
           <dl class="manual-definitions">
             <div><dt>Distance</dt><dd>Enter the sample-to-detector arm distance in mm. A larger distance makes a given diffraction angle span more pixels and reduces the angular range on the detector.</dd></div>
             <div><dt>Relative arm angle</dt><dd>Rotates the detector around the sample and turns the face with the arm. In the tube calibration, relative angles 0°, +14°, and +17° correspond to runs labeled 37°, 23°, and 20°. With the additional tilts at zero, a positive arm angle puts the left edge farther downstream.</dd></div>
@@ -96,6 +102,7 @@
 
         <section id="samples" aria-labelledby="samples-title">
           <h2 id="samples-title">Samples and custom structures</h2>
+          <p>Preset atoms use room-temperature isotropic displacement factors. The factor <span class="manual-math">exp[−<var>B</var><sub>iso</sub> (sin θ/λ)²]</span> multiplies each atom’s scattering amplitude, with stronger damping at higher scattering vectors. Use <strong>View structure</strong> to see the preset values and copy them into a custom lattice. The <a href="./reference.html#displacement">Atomic data</a> table gives the values and their sources.</p>
           <p>Choose <strong>Powder</strong> for a collection of crystallite orientations or <strong>Single crystal</strong> for one oriented crystal. Both modes use the selected unit cell and atomic sites. The lattice determines the plane spacing <var>d</var>, and <span class="manual-math">2<var>d</var> sin θ = λ</span> sets the diffraction angle. Atomic form factors, occupancy, and displacement determine the strength of each allowed reflection through the squared structure factor.</p>
           <h3>Use a reference material</h3>
           <p>The <strong>Material</strong> menu includes 20 presets. <strong>View structure</strong> shows the space group, unit cell, independent atom sites, and multiplicities. You can vary <var>a</var>, <var>b</var>, and <var>c</var> in Å and expand <strong>Cell angles</strong> for α, β, and γ in degrees. The preset’s fractional sites follow the changed cell. Use the structure editor when you need a different symmetry or atomic basis.</p>
@@ -147,16 +154,24 @@
 
         <section id="absorption" aria-labelledby="absorption-title">
           <h2 id="absorption-title">Absorption and ideal thickness</h2>
-          <p>Enter <strong>Thickness</strong> in µm. The beam enters the flat sample perpendicular to its surface. A thicker sample supplies more scattering material and increases attenuation along the incident and exit paths. The displayed direct transmission includes Bragg depletion as well as absorption.</p>
+          <p>Enter <strong>Thickness</strong> in µm, measured perpendicular to the sample surface. A thicker sample supplies more scattering material and increases attenuation along the incident and exit paths. The reported direct flux remaining after the stack includes Bragg depletion as well as absorption.</p>
           <dl class="manual-definitions">
-            <div><dt>From structure</dt><dd>Density comes from the cell volume and the atomic masses weighted by occupancy and multiplicity. The model weights photoelectric mass absorption coefficients by elemental mass fraction. The bulk density multiplies the mixture coefficient to give linear absorption μ.</dd></div>
-            <div><dt>Density and element coefficients</dt><dd>Set the packing fraction as a percentage of full crystal density. It scales the effective density and the number of scatterers. Edit an element’s mass absorption coefficient in cm²/g when you have a value to use. Blank overrides use the atomic table at 1.5421 Å.</dd></div>
-            <div><dt>Manual</dt><dd>Enter an effective, nonnegative linear μ in mm⁻¹. Packing still controls the amount of scattering material. For a pure absorber, the direct transmission is <span class="manual-math">exp(−μ<var>t</var>)</span> with <var>t</var> in mm.</dd></div>
+            <div><dt>From structure</dt><dd>Density comes from the cell volume and the atomic masses weighted by occupancy and multiplicity. The model weights each line’s mass attenuation coefficients by elemental mass fraction and scales them by bulk density.</dd></div>
+            <div><dt>Photoelectric or total</dt><dd>The default uses photoelectric absorption and calculates coherent Bragg depletion separately. Total attenuation also includes coherent and incoherent scattering in the loss term. Some coherent removal can therefore overlap with the explicit Bragg calculation. The switch applies to automatic coefficients throughout the stack.</dd></div>
+            <div><dt>Density and element coefficients</dt><dd>Packing scales the effective density and the number of scatterers. An elemental mass attenuation override in cm²/g is used at every active wavelength. Blank fields use the selected tabulation for each line.</dd></div>
+            <div><dt>Manual</dt><dd>Enter an effective, nonnegative linear μ in mm⁻¹ to use at every active wavelength. Packing still controls the amount of scattering material. For a pure absorber, the direct transmission is <span class="manual-math">exp(−μ<var>t</var>)</span> with <var>t</var> in mm.</dd></div>
           </dl>
-          <h3>Calculate the ideal thickness for a reflection</h3>
-          <p>The calculator follows the selected reflection in <strong>2D visibility</strong>. Type a different 2θ for a manual calculation, or click <strong>Use reflection angle</strong> to link it again. At depth <var>z</var>, the incident beam has travelled <var>z</var> and a forward diffracted ray travels (<var>t</var> − <var>z</var>)/cos(2θ) to the rear surface. The total yield integrates the absorption factors over depth.</p>
+          <h3>Calculate the ideal thickness in transmission</h3>
+          <p>The calculator follows the angle and attenuation coefficient of the selected reflection in <strong>2D visibility</strong>. Type a different 2θ for a manual angle, or click <strong>Use reflection angle</strong> to link it again. At depth <var>z</var>, the incident beam has travelled <var>z</var> and a forward diffracted ray travels (<var>t</var> − <var>z</var>)/cos(2θ) to the rear surface. The total yield integrates the absorption factors over depth.</p>
           <p class="manual-formula"><var>t</var><sub>opt</sub> = −cos(2θ) ln[cos(2θ)] / {μ [1 − cos(2θ)]}</p>
           <p>The small-angle limit is 1/μ. With μ = 10 mm⁻¹, the optimum is 100 µm at 0° and about 69.31 µm at 60°. The calculation applies below 90° and is unbounded when μ = 0. It optimizes the main sample’s absorption-weighted yield for one angle. <strong>Use thickness</strong> copies the optimum into the sample thickness field and updates the frame.</p>
+          <h3>Align a finite film</h3>
+          <p>Set total <strong>Incident flux</strong> in photons/ms. Grazing mode uses a uniform rectangular beam centred across the sample width. Set the film length along the surface in the beam direction and width across it. The initial 10 × 10 mm sample and 100 × 100 µm beam are illustrative. Changing beam size redistributes the same incident flux.</p>
+          <p>The rotation centre is the middle of the film’s top face. Positive beam offset raises the beam. At 0°, a 10 µm film with a 100 µm high beam at zero offset intercepts 10% through its edge. With a thick substrate, the lower 40% enters the substrate and 50% passes above. Set height to 10 µm and offset to −5 µm to aim entirely into this film. Edge rays then travel the film length.</p>
+          <p>The model splits the beam at projected layer edges, integrates direct transmission over each strip and weights Bragg yield by the actual illuminated paths. The layers have identical lateral dimensions. The direct signal includes bypass and attenuated rays, followed by gas and detector response. Its calibrated profile scales in intensity without modelling the shape of the shadow. Diffraction uses a point origin and planar exit absorption. The separate crystal footprint control only broadens spots.</p>
+          <h3>Read the penetration in grazing incidence</h3>
+          <p>For a ray crossing both faces of a film of thickness <var>t</var>, the incident beam travels <var>t</var>/sin αᵢ through the layer. Diffraction originating at depth <var>z</var> travels <var>z</var>/sin α<sub>f</sub> back to the illuminated surface, where α<sub>f</sub> is the ray’s exit angle above the surface. The simulator integrates the two attenuation factors over depth for each ray.</p>
+          <p><strong>Grazing penetration</strong> reports the mean path of rays that hit the film and the perpendicular absorption depth sin αᵢ/μ for the primary Cu line. Same-side diffraction generally approaches a saturation intensity as the film gets thicker. The calculation omits refraction, specular reflection, and lateral escape of diffracted rays, which can matter near the critical angle. <a href="https://journals.iucr.org/j/issues/2025/01/00/xx5064/" target="_blank" rel="noopener">Grazing-incidence absorption model</a></p>
           <p>Look up mass coefficients in <a href="./reference.html#attenuation">Atomic data · Elemental attenuation</a>.</p>
         </section>
 
@@ -166,9 +181,9 @@
             <li>Click <strong>Add substrate</strong>. The default material is borosilicate glass. Choose a common support, another crystal, or <strong>Saved custom lattice</strong>.</li>
             <li>Set <strong>Substrate diffraction type</strong>. For a crystalline layer, <strong>Powder</strong> generates rings, <strong>Single crystal</strong> generates oriented spots, and <strong>Absorption only</strong> models attenuation. Glass, polyimide, and the custom absorber use <strong>Absorption only</strong>.</li>
             <li>Enter each layer’s thickness and choose material-based or manual absorption. Expand <strong>Diffraction settings</strong> for packing and the applicable orientation and width controls. A single-crystal support uses its own lab X/Y/Z orientation.</li>
-            <li>Use the layer’s move controls to order the stack from the beam side to the rear. The beam reaches the main sample first, then the substrates top to bottom. Use <strong>Remove</strong> to take out a layer.</li>
+            <li>Use the layer’s move controls to order the stack from the beam side to the rear. At shallow angles rays can also enter a substrate directly through its edge. Use <strong>Remove</strong> to take out a layer.</li>
           </ol>
-          <p>A support upstream of another substrate attenuates the direct beam reaching that layer. A layer on the exit side also attenuates forward diffraction, with a longer exit path for oblique rays. Backscattered rays cross layers on the incident side. The model projects secondary reflections from their substrate’s midpoint.</p>
+          <p>A support upstream of another substrate attenuates the direct beam reaching that layer. In transmission, forward diffraction crosses the layers behind it and backward diffraction crosses the layers ahead. In grazing incidence, substrate diffraction observed above the surface travels back through the layers above it. The model projects diffraction from the layer midpoint in transmission and from the sample centre in grazing incidence.</p>
           <p><strong>Substrate absorption</strong> breaks the expected absorbed photons down by direct and diffracted rays and shows the direct photons leaving each layer. Crystalline layers also report their recorded Bragg photons. Use <strong>Reflection layer</strong> in the sidebar or the analysis dialog to inspect one layer’s reflections.</p>
         </section>
 
@@ -178,7 +193,7 @@
           <h3>Plan a visible image</h3>
           <ol>
             <li>Pick a <strong>Main-sample reflection</strong> in <strong>2D visibility</strong>. The initial choice is the strongest recorded reflection.</li>
-            <li>Choose <strong>Binning</strong> above the image. <strong>8 × 8</strong> is the default, <strong>4 × 4</strong> gives a finer image, and <strong>Native</strong> uses individual pixels.</li>
+            <li>Choose <strong>Binning</strong> above the image. New simulations start in <strong>Photon counts</strong> at <strong>Native</strong> resolution. Choose 4 × 4 or 8 × 8 to sum neighbouring pixels. Shared setups retain their saved view.</li>
             <li>For powder, set <strong>Target ring coverage</strong>. The default requires 50% of the fully active bins crossed by the ring to meet the contrast threshold. For a crystal, the same threshold applies to the brightest active bin of the selected spot.</li>
             <li>Click <strong>Use exposure</strong> to set the suggested time and open the binned <strong>Photon counts</strong> view. Use <strong>Resample</strong> to inspect another noise realization at that exposure.</li>
           </ol>
@@ -195,7 +210,8 @@
           <ul>
             <li><strong>Scale</strong> chooses log or linear colors. <strong>Contrast</strong> changes brightness without changing the calculated counts. Use a log view to inspect weak features around a bright beam.</li>
             <li><strong>Orientation</strong> toggles the native detector order and the 180° view. Native coordinates start at (0, 0) in the top left. In the rotated view, the top-left pixel is native (1029, 1613). The pixel readout includes its displayed coordinates in the rotated view.</li>
-            <li>Point at the image, or focus it and use the arrow keys, to read column, row, 2θ, <var>q</var> in Å⁻¹, and counts. <strong>Show direct-beam marker</strong> toggles the beam-position guide.</li>
+            <li>Use + or − above the frame to zoom up to 32×. Scroll or double-click over a feature to magnify it, drag to pan, and press Fit or Escape to see the whole frame. Zoom leaves photon counts and PNG exports unchanged.</li>
+            <li>Point at the image, or focus it and use the arrow keys, to read column, row, 2θ, <var>q</var> in Å⁻¹, and counts. Grazing mode also reports the signed exit angle α<sub>f</sub>. The incident-axis marker in grazing mode is a geometry reference. The detector image uses the calibrated source background and illuminated-side Bragg diffraction.</li>
             <li><strong>Export PNG</strong> saves the current color-mapped detector image at 1,030 × 1,614 pixels with the selected orientation and binning. Select <strong>Native</strong> and <strong>Detector order</strong> for a pixel-aligned view.</li>
           </ul>
           <h3>Load an additional mask</h3>
@@ -212,6 +228,7 @@
           <h3>Caglioti plot</h3>
           <p>Open <strong>Caglioti plot</strong> to see the current radial FWHM <var>H</var> against 2θ. Each marker corresponds to a reflected plane or ring on the detector. The curve uses <span class="manual-math"><var>H</var>² = <var>U</var> tan² θ + <var>V</var> tan θ + <var>W</var></span>. This model has <var>V</var> = 0. The size term contributes to <var>U</var> and <var>W</var>, microstrain contributes to <var>U</var>, and the baseline contributes to <var>W</var>.</p>
           <p>Choose a layer and select an <var>hkl</var> in the integrated intensity table. The table gives the expected photons on active pixels, <var>d</var> spacing, and radial width. For crystals it shows the angular width before projection and the projected center and spot dimensions in pixels. <strong>Beam on the lattice planes</strong> shows the incident beam, plane, and Bragg direction in cross-section, with their angles.</p>
+          <p>When several lines are active, rings and spots appear separately by wavelength in the tables. The Caglioti curve follows the selected line, and the rocking curve tracks the selected spot’s wavelength. The main 2D image combines all lines. In the pixel readout, <var>q</var> uses the primary Kα wavelength.</p>
           <h3>Rocking curve</h3>
           <ol>
             <li>In <strong>Single crystal</strong> mode, open <strong>Rocking curve</strong> after a spot reaches the detector.</li>
@@ -226,11 +243,21 @@
           <p>Start with the incident flux multiplied by the frame count. Follow the reported photons through the sample and stack to see which part of the model is limiting the detector signal.</p>
           <dl class="manual-definitions">
             <div><dt>Generated and leaving sample or stack</dt><dd>Generated photons are the modeled Bragg yield inside the layers. Leaving photons survived reabsorption in those layers. The Bragg yield percentage is the fraction of the incident photons that leaves as Bragg diffraction.</dd></div>
-            <div><dt>Bragg on detector</dt><dd>Expected Bragg photons that reach active pixels after projection, detector efficiency, and masking. This is the quantity integrated by the reflection tables.</dd></div>
+            <div><dt>Bragg on detector</dt><dd>Expected Bragg photons that reach active pixels after gas attenuation, projection, detector efficiency, and masking. This is the quantity integrated by the reflection tables.</dd></div>
             <div><dt>Direct beam, diffuse background, and PXS spot</dt><dd>The individual readouts give expected counts on active pixels. In Photon counts, <strong>Total on active pixels (draw)</strong> is a realization of the combined mean from those terms and Bragg diffraction.</dd></div>
             <div><dt>Lost to mask and transmission</dt><dd>Lost to mask counts projected photons excluded by detector gaps and the pixel mask. The transmission panel describes the direct beam through the main sample or stack, and the share of generated Bragg photons reabsorbed in the layers.</dd></div>
           </dl>
           <p>The calculation uses a kinematic, single-scattering model. Strong extinction, multiple diffraction, and differences in measured alignment or background can change the experimental counts. The simulator’s <strong>Model notes</strong> describe the assumptions and link to the underlying methods.</p>
+        </section>
+
+        <section id="sharing" aria-labelledby="share-manual-title">
+          <h2 id="share-manual-title">Share a setup</h2>
+          <ol>
+            <li>Set up the experiment and wait for <strong>Frame updated</strong>.</li>
+            <li>Choose <strong>Share setup</strong>, then <strong>Copy link</strong>.</li>
+            <li>Open the link on this site to reproduce the frame and settings. Click <strong>Share setup</strong> again after editing to save a new snapshot.</li>
+          </ol>
+          <p>The link captures your source, spectrum, sample and substrates, geometry, exposure, reflection and visibility settings, custom structure or mask in use, and detector view. It also stores the seed used to reproduce the current photon-count draw. The data are stored in the URL fragment. Anyone with the link and site access can read the encoded setup, including a custom lattice or mask.</p>
         </section>
 
         <section id="troubleshooting" aria-labelledby="troubleshooting-title">

@@ -2,11 +2,15 @@ import {DETECTOR, DEG, RAD, clamp, detectorEfficiency, dot} from './geometry.mjs
 import {FWHM_TO_SIGMA, radialBaseline, sampleWidths} from './line-width.mjs';
 import {braggExitLength, slabInteraction} from './sample-attenuation.mjs';
 import {exitTransmission} from './slab-stack.mjs';
+import {gasTransmission} from './photon-path.mjs';
+import {surfaceCosine} from './sample-surface.mjs';
 
 const TAU = 2 * Math.PI;
 const POLE_STEPS = 24;
 const CRYSTAL_STEPS = 128;
-const FULL_TURNS = Float64Array.from({length: 64}, (_, i) => Math.cos(TAU * (i + 0.5) / 64));
+const AZIMUTH_COUNT = 64;
+const azimuths = Float64Array.from({length: AZIMUTH_COUNT}, (_, i) => TAU * (i + 0.5) / AZIMUTH_COUNT);
+const FULL_TURNS = azimuths.map(angle => Math.cos(angle));
 
 export function makeTexture(settings, preferredNormal) {
   const ratio = settings.textureRatio;
@@ -71,6 +75,13 @@ function addRingProfile(ring, grid) {
   });
 }
 
+function densityAtPole(profile, start, cosine) {
+  const coordinate = Math.min(1, Math.abs(cosine)) * POLE_STEPS;
+  const base = Math.min(POLE_STEPS - 1, Math.floor(coordinate));
+  const fraction = coordinate - base;
+  return profile[start + base] * (1 - fraction) + profile[start + base + 1] * fraction;
+}
+
 function integrateProfile(grid, texture) {
   let total = 0;
   const {bins, columns, profile, step} = grid;
@@ -85,10 +96,7 @@ function integrateProfile(grid, texture) {
       const amplitude = Math.cos(angle / 2) * transverse;
       average = 0;
       for (const azimuthCosine of FULL_TURNS) {
-        const position = Math.min(1, Math.abs(parallel + amplitude * azimuthCosine)) * POLE_STEPS;
-        const base = Math.min(POLE_STEPS - 1, Math.floor(position));
-        const fraction = position - base;
-        average += profile[start + base] * (1 - fraction) + profile[start + base + 1] * fraction;
+        average += densityAtPole(profile, start, parallel + amplitude * azimuthCosine);
       }
       average /= FULL_TURNS.length;
     }
@@ -166,14 +174,38 @@ function recordCoverage(grids, lookups, steps, value) {
   }
 }
 
-export function preparePowder(rings, settings, texture, sample, scatteringScale) {
+export function preparePowder(rings, settings, texture, sample, scatteringScale, surface) {
   const grids = sample.thicknessMm && scatteringScale ? buildProfiles(rings, settings, texture) : [];
   const integral = grids.reduce((total, grid) => total + integrateProfile(grid, texture), 0);
-  const slab = slabInteraction(sample, integral * scatteringScale);
+  const slab = slabInteraction(sample, integral * scatteringScale, surface.incidence);
   return {slab, rings, grids, texture, scatteringScale};
 }
 
-export function forEachPowderExit({grids, slab, scatteringScale}, visit) {
+export function forEachPowderExit({grids, slab, scatteringScale, texture}, surface, visit) {
+  if (surface.grazing) {
+    // At grazing incidence the exit angle changes around each cone. Rotate the
+    // quadrature relative to the texture axis as in the total-yield integral.
+    const textureAzimuth = texture ? Math.atan2(texture.axis[1], texture.axis[0]) : 0;
+    const transverse = texture && Math.hypot(texture.axis[0], texture.axis[1]);
+    const rayYs = azimuths.map(angle => Math.sin(angle + textureAzimuth));
+    for (const {step, shells, profile, columns} of grids) {
+      for (let i = 1; i < shells.length; i++) {
+        if (!shells[i]) continue;
+        const angle = i * step;
+        const sin = Math.sin(angle);
+        const cos = Math.cos(angle);
+        const parallel = texture && -Math.sin(angle / 2) * texture.axis[2];
+        const amplitude = texture && Math.cos(angle / 2) * transverse;
+        const scale = scatteringScale * sin * step * TAU / AZIMUTH_COUNT;
+        for (let j = 0; j < AZIMUTH_COUNT; j++) {
+          const density = texture ? densityAtPole(profile, i * columns, parallel + amplitude * FULL_TURNS[j]) : profile[i];
+          const cosine = surfaceCosine(surface, sin * rayYs[j], cos);
+          visit(cosine, density * scale * braggExitLength(slab, cosine));
+        }
+      }
+    }
+    return;
+  }
   for (const {step, shells} of grids) {
     for (let i = 1; i < shells.length; i++) {
       if (!shells[i]) continue;
@@ -190,6 +222,7 @@ export function renderPowder(powder, geometry, depth, mask, frame, incident, esc
   }
   for (const grid of grids) grid.coverage.fill(0);
   const scale = incident * scatteringScale;
+  const {surface} = geometry;
   const {width, height, pitch} = DETECTOR;
   const [upX, upY, upZ] = geometry.up;
   const colX = new Float64Array(width);
@@ -211,6 +244,8 @@ export function renderPowder(powder, geometry, depth, mask, frame, incident, esc
       const x = colX[col] + vx;
       const y = colY[col] + vy;
       const z = colZ[col] + vz;
+      const projection = surfaceCosine(surface, y, z);
+      if (surface?.grazing && projection + geometry.frontDepth >= 0) continue;
       const transverseSquared = x * x + y * y;
       const angle = Math.atan2(Math.sqrt(transverseSquared), z);
       if (angle < minAngle || angle > maxAngle) continue;
@@ -229,8 +264,9 @@ export function renderPowder(powder, geometry, depth, mask, frame, incident, esc
       const density = inspectIntensity(grids, angle, pole, steps, lookups) * scale;
       if (density <= 0) continue;
       const incidence = geometry.planeDistance / distance;
-      const response = pitch * pitch * incidence / rangeSquared * detectorEfficiency(incidence);
-      const cosine = z / distance;
+      const cosine = projection / distance;
+      const response = pitch * pitch * incidence / rangeSquared * detectorEfficiency(incidence, geometry.siliconMu) *
+        gasTransmission(geometry, distance, cosine);
       const path = braggExitLength(slab, cosine) * exitTransmission(depth, cosine);
       const value = density * response * path;
       const index = row * width + col;

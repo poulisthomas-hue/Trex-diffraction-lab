@@ -3,7 +3,8 @@ import {DETECTOR, DEG, RAD} from './geometry.mjs';
 export const FWHM_TO_SIGMA = 1 / Math.sqrt(8 * Math.log(2));
 
 function sizeBreadth(settings) {
-  return settings.domainSize ? Math.min(Math.PI, 0.9 * DETECTOR.wavelength / 10 / settings.domainSize) : 0;
+  return settings.domainSize ?
+    Math.min(Math.PI, 0.9 * (settings.wavelength ?? DETECTOR.wavelength) / 10 / settings.domainSize) : 0;
 }
 
 function strainBreadth(settings) {

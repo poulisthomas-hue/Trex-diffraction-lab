@@ -25,6 +25,8 @@ body { margin: 0; min-width: 320px; }
 h1, h2, h3, h4, p, dl, dd, figure { margin: 0; }
 button, select, input { font: inherit; }
 button, summary, a, select, input[type="checkbox"] { -webkit-tap-highlight-color: transparent; }
+.checkbox-field { display: flex; gap: .55rem; align-items: center; margin-top: .65rem; font-size: .86rem; }
+.checkbox-field input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--teal); }
 button, summary, select { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
 
@@ -204,6 +206,7 @@ svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-widt
 .sample-switch { display: flex; }
 .sample-switch label { flex: 1; }
 .sample-switch svg { width: 16px; height: 16px; }
+.geometry-section .sample-switch { margin-bottom: 0.75rem; }
 
 .field { min-width: 0; display: flex; flex-direction: column; gap: 0.29rem; }
 .field-label { color: var(--ink); font-size: 0.86rem; line-height: 1.34; font-weight: 600; }
@@ -835,3 +838,15 @@ dialog::backdrop { background: #15272373; }
 @media (max-width: 560px) {
   .substrate-info { grid-column: 1 / -1; }
 }
+.image-area {overflow:hidden;cursor:crosshair;user-select:none}
+.zoom-stage {position:absolute;inset:0}
+.magnified {touch-action:none;cursor:grab}
+.magnified:active {cursor:grabbing}
+.magnified canvas {image-rendering:pixelated}
+.zoom-bar {display:flex;align-items:center;gap:6px;margin:-6px 0 15px}
+.zoom-bar button {font:600 1rem system-ui;min-width:32px;height:31px;background:#ffffff0b;border:1px solid #607986;color:#efffff;border-radius:6px;cursor:pointer}
+.zoom-bar button:hover:enabled {background:#27565a;border-color:#88dccd}
+.zoom-bar button:disabled {opacity:.45;cursor:default}
+.zoom-bar output {min-width:36px;text-align:center;font:600 .85rem var(--mono);color:#aff2df}
+.zoom-bar #zoom-fit {font-size:.77rem;padding:0 10px}
+.zoom-bar span {margin-left:5px}

@@ -1,6 +1,6 @@
 import {DETECTOR} from './geometry.mjs';
 
-export const DEFAULT_BIN_SIZE = 8;
+export const DEFAULT_BIN_SIZE = 1;
 export const BIN_SIZES = Object.freeze([1, 4, 8]);
 
 export function detectorBinIndex(col, row, size, columns) {
