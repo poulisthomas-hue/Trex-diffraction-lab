@@ -8,9 +8,9 @@ select{appearance:none;font:600 14px Arial,sans-serif;background:white url("data
 #planBtn,#runPlan,#applyPlan,#plan .activePt{background:#08695d;color:white}#planBtn{margin-left:auto;margin-right:10px;padding:10px 15px}.planlayout,.inside{display:grid;grid-template-columns:255px minmax(0,1fr);gap:24px}.inside{grid-template-columns:minmax(0,1fr) 275px}.reco{background:#e8f4ef;padding:13px;border-radius:10px}#plan details{margin:13px 0}#plan summary{color:#08695d;font-weight:600}#designGraph{cursor:crosshair}#plan table{width:100%;margin:12px 0;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}#plan td,#plan th{padding:5px;border-bottom:1px solid #e1ebe9}#plan td:first-child{text-align:left}#pointTitle,#correlations{margin:15px 0;font-weight:600}#bars{display:flex;align-items:end;overflow:auto;gap:3px}#bars button{font-size:11px;padding:1px;flex:1;background:#e2f1ed}.ramp{flex:1;height:9px;background:linear-gradient(90deg,hsl(206 65% 94%),hsl(183 65% 60%),hsl(161 65% 25%))}#plan [hidden]{display:none}@media(max-width:1150px){.inside{display:block}}@media(max-width:780px){.planlayout{display:block}#planBtn{margin:6px 0}}
 </style>
 <header><nav><b><span class=logo>Ψ</span> ELI <i>/</i> Ellipsometry Lab</b><div><button id=refs>Materials</button><button id=guide>Manual</button><button id=share>Share setup</button><button id=save>Save</button><button id=load>Load</button></div></nav></header>
-<main><div class=row><h1>Ellipsometry simulator</h1><button id=planBtn>Experiment planner</button><div class=seg><button id=staticMode>Static</button><button id=fsMode>Femtosecond</button></div></div>
-<div class="row strip"><select id=preset aria-label="Instrument"><option>ELIps · E1 reference</option><option>General purpose</option></select><span id=spec></span><small>Research prototype · 0.4</small></div>
-<section id=plan hidden><div class=row><h2>Experiment planner</h2><button id=hidePlan>Close</button></div><p>Local sensitivity of the unpumped top film. Use accessible angles and wavelengths. Scores do not predict measurement time or noise.</p><div class=planlayout><div><label>Optimisation target<select id=goal><option>Separate n, k and thickness</option><option>Sensitivity to n</option><option>Sensitivity to k</option><option>Sensitivity to thickness</option></select></label><label>Score<select id=weighting><option>Reflection weighted</option><option>Polarisation only</option></select></label><div class=pair><label>Min λ (nm)<input type=number step=any id=pMin></label><label>Max λ (nm)<input type=number step=any id=pMax></label><label>Min θ (°)<input type=number step=any id=aMin></label><label>Max θ (°)<input type=number step=any id=aMax></label></div><label>Top film<select id=dMode><option>Current film</option><option>Search thickness</option></select></label><div id=thickBounds hidden><div class=pair><label>Min d (nm)<input type=number step=any id=dMin></label><label>Max d (nm)<input type=number step=any id=dMax></label></div></div><details><summary>Parameter scales</summary><div class=pair><label>Δn<input type=number step=any id=scaleN></label><label>Δk<input type=number step=any id=scaleK></label><label>Δd (nm)<input type=number step=any id=scaleD></label></div></details><button id=runPlan>Run search</button><p id=planStatus role=status></p></div>
+<main><div class=row><h1>Ellipsometry simulator</h1><button id=instBtn>Instrument</button><button id=planBtn>Experiment planner</button><div class=seg><button id=staticMode>Static</button><button id=fsMode>Femtosecond</button></div></div>
+<div class="row strip"><select id=preset aria-label="Instrument"><option>ELIps · E1 reference</option><option>General purpose</option></select><span id=spec></span><small>Research prototype · 0.5</small></div>
+<section id=inst hidden><div class=row><h2>Instrument · rotating compensator</h2><button id=instClose>Close</button></div><p>Polariser → Sample → Rotating compensator → Analyser → Detector  ·  Idealised ELIps geometry with editable example settings</p><div class=planlayout><div><div class=pair><label>Polariser (°)<input type=number step=any id=polar></label><label>Analyser (°)<input type=number step=any id=analysisAngle></label><label>Retardance (°)<input type=number step=any id=retard></label><label>Start angle (°)<input type=number step=any id=zeroC></label><label>Positions<select id=positions><option>8</option><option>12</option><option>16</option><option>24</option><option>36</option><option>72</option></select></label><label>Delay (ps)<input type=number step=any id=shotDelay></label><label>C offset (°)<input type=number step=any id=errC></label><label>Retardance error (°)<input type=number step=any id=errR></label></div><button id=idealI>Clear offsets</button></div><div class=inside><div><label>Detector signal<select id=displayI><option>Intensity</option><option>Difference</option></select></label><div id=instPlot></div><button id=instCSV>Export detector CSV</button></div><div id=resultsI></div></div></div><p id=instError class=alert></p><details><summary>Instrument model and assumptions</summary><p>At the selected probe wavelength, P sets the input electric field direction from p towards s, independently of the power-budget selector. The reflected Jones field passes through a linear retarder with fast axis C and slow-axis factor exp(iΓ), then a linear analyser. The detector displays transmitted intensity relative to the probe after P. Angles sample a half-turn, excluding the repeated endpoint.</p><p>In femtosecond mode the chosen delay includes chirp and Gaussian time resolution. The simulator averages intensity before reconstructing angles. Use Difference to see small pump signals. A least-squares inversion at nominal settings recovers |rp|², |rs|² and the complex cross term rp rs*. Ψ comes from the amplitude ratio and Δ from the cross-term phase. Bias is the static difference from the optical solution. Offsets affect the forward model only. These are ideal relative signals without measured detector noise, throughput or spectral averaging. This generic reconstruction is independent of the station software. <a href="https://doi.org/10.1063/5.0027219">Instrument reference</a></p></details></section><section id=plan hidden><div class=row><h2>Experiment planner</h2><button id=hidePlan>Close</button></div><p>Local sensitivity of the unpumped top film. Use accessible angles and wavelengths. Scores do not predict measurement time or noise.</p><div class=planlayout><div><label>Optimisation target<select id=goal><option>Separate n, k and thickness</option><option>Sensitivity to n</option><option>Sensitivity to k</option><option>Sensitivity to thickness</option></select></label><label>Score<select id=weighting><option>Reflection weighted</option><option>Polarisation only</option></select></label><div class=pair><label>Min λ (nm)<input type=number step=any id=pMin></label><label>Max λ (nm)<input type=number step=any id=pMax></label><label>Min θ (°)<input type=number step=any id=aMin></label><label>Max θ (°)<input type=number step=any id=aMax></label></div><label>Top film<select id=dMode><option>Current film</option><option>Search thickness</option></select></label><div id=thickBounds hidden><div class=pair><label>Min d (nm)<input type=number step=any id=dMin></label><label>Max d (nm)<input type=number step=any id=dMax></label></div></div><details><summary>Parameter scales</summary><div class=pair><label>Δn<input type=number step=any id=scaleN></label><label>Δk<input type=number step=any id=scaleK></label><label>Δd (nm)<input type=number step=any id=scaleD></label></div></details><button id=runPlan>Run search</button><p id=planStatus role=status></p></div>
 <div id=planOutput hidden><div class=reco><small>Recommended grid settings</small><h2 id=planBest></h2><small id=edge></small></div>
 <div class=inside><div><div class=row><label>Thickness slice<select id=pageD></select></label><button id=backBest>Best set</button><button id=designCSV>Export CSV</button></div>
 <div id=designGraph></div><div class=row><small>0%</small><span class=ramp></span><small>100% of best</small></div><p>Click a cell to inspect it. Orange marks the selected angle. White marks companion angles. Grey cells are excluded.</p><div id=bars></div></div>
@@ -285,7 +285,7 @@ function kinetics(){
  return out
  })
  }
- return {trace,width,profile,fr:phonon?fr:0}
+ return {signal,trace,width,profile,fr:phonon?fr:0}
 }
 function pauseMovie(){clearInterval(timer);timer=0;$('play').textContent='▶ Play'}
 function clearMovie(){
@@ -481,9 +481,82 @@ function wirePlan(){
  };
  for(let i in planDefaults)$(i).oninput=()=>{invalidate();$('thickBounds').hidden=v('dMode')==='Current film'};
 }
+</script><script>const instDefaults={polar:45,analysisAngle:45,retard:90,zeroC:0,errC:0,errR:0,positions:24,shotDelay:.5,displayI:'Intensity'};
+function channel(c,a,p,r){
+ let C=Math.cos(c),S=Math.sin(c),z=[Math.cos(r),Math.sin(r)],u=Math.cos(a-c),v=Math.sin(a-c);
+ let h=sc(add([C*u,0],sc(z,-S*v)),Math.cos(p)),k=sc(add([S*u,0],sc(z,C*v)),Math.sin(p)),m=mul(h,conj(k));
+ return [sq(h),sq(k),2*m[0],-2*m[1]]
+}
+function recover(M,y){
+ let A=[0,1,2,3].map(i=>[0,1,2,3,4].map(j=>M.reduce((t,row,k)=>t+row[i]*(j===4?y[k]:row[j]),0)));
+ for(let j=0;j<4;j++){
+ for(let i=j+1;i<4;i++)if(Math.abs(A[i][j])>Math.abs(A[j][j]))[A[j],A[i]]=[A[i],A[j]];
+ let d=A[j][j];if(Math.abs(d)<1e-9)throw Error('Insufficient polarisation information. Try P = 45°, retardance = 90°.');
+ A[j]=A[j].map(x=>x/d);
+ for(let i=0;i<4;i++)if(i!==j)A[i]=A[i].map((x,k)=>x-A[i][j]*A[j][k])
+ }
+ let [p,s,x,y0]=A.map(r=>r[4]);
+ if(Math.min(p,s,Math.hypot(x,y0))<1e-12)throw Error('Reconstruction undefined near extinction or for these offsets.');
+ return [Math.atan2(Math.sqrt(p),Math.sqrt(s))/rad,Math.atan2(y0,x)/rad,Math.hypot(x,y0)/Math.sqrt(p*s)]
+}
+function coherency(o){return [o.p.R,o.s.R,...mul(o.p.r,conj(o.s.r))]}
+function pumpedState(o,w,delay){
+ let m=kinetics(),s=m.width/2354.82,t=delay-num('chirp')*(w-num('anchor'))/1000,n=m.profile.length;
+ let st=[...Array.from({length:n},()=>({m:stack[0].m})),...stack.slice(1)];
+ let total=[0,0,0,0],norm=0,N=s?Math.max(160,Math.ceil(12*s*m.fr*18)):1;
+ if(N>4000)throw Error('Reduce the response width or frequency.');
+ function integrate(lo,hi,active){
+ if(hi<=lo)return;
+ for(let k=0;k<N;k++){
+ let u=lo+(hi-lo)*(k+.5)/N,g=active?m.signal(t+u*s):0,weight=(hi-lo)*Math.exp(-u*u/2);
+ let d=stack[0].d+num('dd')*g;if(d<=0)throw Error('Nonpositive film thickness.');
+ for(let j=0;j<n;j++)st[j].d=d/n;
+ let b=coherency(g?optics(st,w,num('angle'),'u',[g*num('dn'),g*num('dk')],m.profile):o);
+ norm+=weight;total=total.map((x,i)=>x+weight*b[i])
+ }}
+ let cut=s?Math.max(-6,Math.min(6,-t/s)):t<0?6:-6;
+ integrate(-6,cut,false);integrate(cut,6,true);return total.map(x=>x/norm)
+}
+function instrument(){
+ let box=$('inst');if(box.hidden)return;
+ $('instPlot').innerHTML=$('resultsI').innerHTML=$('instError').textContent='';
+ $('instCSV').disabled=true;$('shotDelay').disabled=!fs;$('displayI').disabled=!fs;
+ try{
+ for(let k of Object.keys(instDefaults))if(!v(k))throw Error('Complete the instrument settings.');
+ let w=num('wave'),o=optics(stack,w,num('angle'),'u'),off=coherency(o),on=fs?pumpedState(o,w,num('shotDelay')):off;
+ let a=num('analysisAngle')*rad,p=num('polar')*rad,r=num('retard')*rad,N=num('positions'),M=[],ys=[[],[]],table=['C_deg,off_fraction,on_fraction,on_minus_off'];
+ for(let i=0;i<N;i++){
+ let deg=num('zeroC')+180*i/N,c=deg*rad;
+ M.push(channel(c,a,p,r));
+ let row=channel(c+num('errC')*rad,a,p,r+num('errR')*rad);
+ let pair=[off,on].map(b=>row.reduce((t,x,j)=>t+x*b[j],0));
+ pair.forEach((y,j)=>ys[j].push(y));table.push([deg,...pair,pair[1]-pair[0]].join(','))
+ }
+ $('instCSV').disabled=false;$('instCSV').onclick=()=>download('compensator.csv',table.join('\n'),'text/csv');
+ let diff=fs&&v('displayI')==='Difference',series=diff?[ys[1].map((x,i)=>x-ys[0][i])]:fs?ys:[ys[0]];
+ let low=Math.min(0,...series.flat()),high=Math.max(0,...series.flat()),span=high-low||1;
+ let X=i=>80+525*i/N,Y=x=>200-165*(x-low)/span,svg='';
+ for(let i=0;i<=4;i++)svg+='<path stroke="#d3e2df" d="M80 '+(200-41.25*i)+'H605"/><text x="74" text-anchor="end" y="'+(205-41.25*i)+'">'+Number((100*(low+span*i/4)).toPrecision(4))+'</text><text x="'+X(N*i/4)+'" text-anchor="middle" y="221">'+fmt(num('zeroC')+45*i,2)+'°</text>';
+ series.forEach((s,j)=>{
+ let c=j||diff?'#ce621d':'#067d72';
+ svg+='<polyline fill="none" stroke="'+c+'" stroke-width="2.5" points="'+[...s,s[0]].map((x,i)=>X(i)+','+Y(x)).join(' ')+'"/>';
+ svg+=s.map((x,i)=>'<circle cx="'+X(i)+'" cy="'+Y(x)+'" r="3" fill="'+c+'"><title>'+fmt(num('zeroC')+180*i/N,3)+'° · '+fmt(100*x,7)+'%</title></circle>').join('')
+ });
+ $('instPlot').innerHTML='<svg viewBox="0 0 640 250" font-size="13" fill="#355552"><text x="80" y="18">'+(diff?'On − off':fs?'Off (teal) · On (orange)':'Static')+' · % of incident probe at '+w+' nm</text>'+svg+'<text x="340" y="244" text-anchor="middle">Compensator azimuth</text></svg>';
+ let [b,h]=ys.map(y=>recover(M,y));
+ let labels=['Ψ','Δ'],row=(name,t)=>'<div class="row item">'+name+'<b>'+fmt(t,6)+'°</b></div>';
+ $('resultsI').innerHTML='<h2>Recovered angles</h2>'+row('Static Ψ',b[0])+row('Static Δ',b[1])+row('Ψ bias',b[0]-o.psi)+row('Δ bias',wrap(b[1]-o.delta))+(fs?row('δΨ',h[0]-b[0])+row('δΔ',wrap(h[1]-b[1])):'')+(Math.max(h[2],b[2])>1.00001?'<p class=alert>Offsets give a nonphysical coherence. Treat fitted angles with caution.</p>':'')
+ }catch(e){$('instError').textContent=e.message}
+}
+function wireInstrument(){
+ $('instBtn').onclick=()=>{$('inst').hidden=!$('inst').hidden;if(!$('inst').hidden){instrument();$('inst').scrollIntoView()}};
+ $('instClose').onclick=()=>$('inst').hidden=true;
+ $('idealI').onclick=()=>{$('errC').value=$('errR').value=0;instrument()};
+ for(let k in instDefaults)$(k).oninput=instrument
+}
 </script><script>const $=id=>document.getElementById(id), v=id=>$(id).value,num=id=>Number(v(id)),fmt=(n,d=4)=>Number(n.toFixed(d)),pct=n=>fmt(100*n)+'%',stack0=()=>[{m:'Au',d:35},{m:'SiO2',d:0}];
 let stack,fs,rows,chart,keys,custom={},base=Object.keys(DB);
-const init={...planDefaults,...dynDefaults,...pumpDefaults,wave:550,angle:65,pol:'u',dn:.005,dk:-.01,tau:4,irf:100};
+const init={...instDefaults,...planDefaults,...dynDefaults,...pumpDefaults,wave:550,angle:65,pol:'u',dn:.005,dk:-.01,tau:4,irf:100};
 const ranges=[[350,700,'nm'],[20,89,'°'],[0,0,'nm'],[-.5,15,'ps']];
 const mode=()=>$('view').selectedIndex;
 function films(){
@@ -547,8 +620,8 @@ function render(){
  let bar=(s,t,color)=>'<div class=row>'+s+'<b>'+pct(t)+'</b></div><div class=bar><div style="width:'+Math.min(100,Math.max(0,100*t))+'%;background:'+color+'"></div></div>';
  $('power').innerHTML='<p>At '+w+' nm · '+(pol==='u'?'unpolarised':pol)+'</p>'+bar('Reflected',o.R,'#097c6c')+o.A.map((t,i)=>bar('Absorbed · '+stack[i].m,t,'#c38a35')).join('')+bar('Into substrate',o.T,'#639bbc')+line('Total',pct(o.R+o.T+o.A.reduce((a,b)=>a+b,0)));
  $('layerdata').innerHTML='<p>Complex index · n + ik</p>'+stack.map(({m},i)=>line(m,c(o.N[i+1]))).join('');
- }catch(e){for(let id of ['scene','numbers','power','layerdata','plot'])$(id).innerHTML='';return warn(e)}
- try{scan(j,w,a,pol);draw()}catch(e){rows=[];$('plot').innerHTML='';warn(e)}
+ }catch(e){$('instPlot').innerHTML=$('resultsI').innerHTML='';$('instCSV').disabled=true;for(let id of ['scene','numbers','power','layerdata','plot'])$(id).innerHTML='';return warn(e)}
+ instrument();try{scan(j,w,a,pol);draw()}catch(e){rows=[];$('plot').innerHTML='';warn(e)}
 }
 function warn(e){$('err').textContent=e.message;$('err').hidden=false}
 function scan(j,w,a,pol){
@@ -640,7 +713,7 @@ canvas.onlostpointercapture=()=>{moving=false;drawMap()};
 canvas.onpointermove=e=>{if(!pump)return;let r=canvas.getBoundingClientRect(),scale=moving?scaleStart:canvas.scaleUm,x=((e.clientX-r.left)/r.width-.5)*1000/scale,y=(.5-(e.clientY-r.top)/r.height)*370/scale;
  $('position').textContent=fmt(x,1)+', '+fmt(y,1)+' µm';
  if(moving){$('dx').value=fmt(x,2);$('dy').value=fmt(y,2);render()}};
-wirePlan();reset();if(location.hash)try{restore(JSON.parse(decodeURIComponent(location.hash.slice(1))))}catch(e){warn(e)}
+wirePlan();wireInstrument();reset();if(location.hash)try{restore(JSON.parse(decodeURIComponent(location.hash.slice(1))))}catch(e){warn(e)}
 
 const manual=`<h2>Getting started</h2>
 <p>Choose a film and substrate. Add films immediately above the substrate, ordered from air downwards. Set thickness in nm. Remove every film for a bare interface. The initial 35 nm Au film on fused silica at 550 nm is illustrative. Reset restores this example.</p>
