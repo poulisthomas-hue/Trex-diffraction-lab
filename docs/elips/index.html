@@ -8,9 +8,9 @@ select{appearance:none;font:600 14px Arial,sans-serif;background:white url("data
 #planBtn,#runPlan,#applyPlan,#plan .activePt{background:#08695d;color:white}#planBtn{margin-left:auto;margin-right:10px;padding:10px 15px}.planlayout,.inside{display:grid;grid-template-columns:255px minmax(0,1fr);gap:24px}.inside{grid-template-columns:minmax(0,1fr) 275px}.reco{background:#e8f4ef;padding:13px;border-radius:10px}#plan details{margin:13px 0}#plan summary{color:#08695d;font-weight:600}#designGraph{cursor:crosshair}#plan table{width:100%;margin:12px 0;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}#plan td,#plan th{padding:5px;border-bottom:1px solid #e1ebe9}#plan td:first-child{text-align:left}#pointTitle,#correlations{margin:15px 0;font-weight:600}#bars{display:flex;align-items:end;overflow:auto;gap:3px}#bars button{font-size:11px;padding:1px;flex:1;background:#e2f1ed}.ramp{flex:1;height:9px;background:linear-gradient(90deg,hsl(206 65% 94%),hsl(183 65% 60%),hsl(161 65% 25%))}#plan [hidden]{display:none}@media(max-width:1150px){.inside{display:block}}@media(max-width:780px){.planlayout{display:block}#planBtn{margin:6px 0}}
 </style>
 <header><nav><b><span class=logo>Ψ</span> ELI <i>/</i> Ellipsometry Lab</b><div><button id=refs>Materials</button><button id=guide>Manual</button><button id=share>Share setup</button><button id=save>Save</button><button id=load>Load</button></div></nav></header>
-<main><div class=row><h1>Ellipsometry simulator</h1><button id=instBtn>Instrument</button><button id=planBtn>Experiment planner</button><div class=seg><button id=staticMode>Static</button><button id=fsMode>Femtosecond</button></div></div>
-<div class="row strip"><select id=preset aria-label="Instrument"><option>ELIps · E1 reference</option><option>General purpose</option></select><span id=spec></span><small>Research prototype · 0.5</small></div>
-<section id=inst hidden><div class=row><h2>Instrument · rotating compensator</h2><button id=instClose>Close</button></div><p>Polariser → Sample → Rotating compensator → Analyser → Detector  ·  Idealised ELIps geometry with editable example settings</p><div class=planlayout><div><div class=pair><label>Polariser (°)<input type=number step=any id=polar></label><label>Analyser (°)<input type=number step=any id=analysisAngle></label><label>Retardance (°)<input type=number step=any id=retard></label><label>Start angle (°)<input type=number step=any id=zeroC></label><label>Positions<select id=positions><option>8</option><option>12</option><option>16</option><option>24</option><option>36</option><option>72</option></select></label><label>Delay (ps)<input type=number step=any id=shotDelay></label><label>C offset (°)<input type=number step=any id=errC></label><label>Retardance error (°)<input type=number step=any id=errR></label></div><button id=idealI>Clear offsets</button></div><div class=inside><div><label>Detector signal<select id=displayI><option>Intensity</option><option>Difference</option></select></label><div id=instPlot></div><button id=instCSV>Export detector CSV</button></div><div id=resultsI></div></div></div><p id=instError class=alert></p><details><summary>Instrument model and assumptions</summary><p>At the selected probe wavelength, P sets the input electric field direction from p towards s, independently of the power-budget selector. The reflected Jones field passes through a linear retarder with fast axis C and slow-axis factor exp(iΓ), then a linear analyser. The detector displays transmitted intensity relative to the probe after P. Angles sample a half-turn, excluding the repeated endpoint.</p><p>In femtosecond mode the chosen delay includes chirp and Gaussian time resolution. The simulator averages intensity before reconstructing angles. Use Difference to see small pump signals. A least-squares inversion at nominal settings recovers |rp|², |rs|² and the complex cross term rp rs*. Ψ comes from the amplitude ratio and Δ from the cross-term phase. Bias is the static difference from the optical solution. Offsets affect the forward model only. These are ideal relative signals without measured detector noise, throughput or spectral averaging. This generic reconstruction is independent of the station software. <a href="https://doi.org/10.1063/5.0027219">Instrument reference</a></p></details></section><section id=plan hidden><div class=row><h2>Experiment planner</h2><button id=hidePlan>Close</button></div><p>Local sensitivity of the unpumped top film. Use accessible angles and wavelengths. Scores do not predict measurement time or noise.</p><div class=planlayout><div><label>Optimisation target<select id=goal><option>Separate n, k and thickness</option><option>Sensitivity to n</option><option>Sensitivity to k</option><option>Sensitivity to thickness</option></select></label><label>Score<select id=weighting><option>Reflection weighted</option><option>Polarisation only</option></select></label><div class=pair><label>Min λ (nm)<input type=number step=any id=pMin></label><label>Max λ (nm)<input type=number step=any id=pMax></label><label>Min θ (°)<input type=number step=any id=aMin></label><label>Max θ (°)<input type=number step=any id=aMax></label></div><label>Top film<select id=dMode><option>Current film</option><option>Search thickness</option></select></label><div id=thickBounds hidden><div class=pair><label>Min d (nm)<input type=number step=any id=dMin></label><label>Max d (nm)<input type=number step=any id=dMax></label></div></div><details><summary>Parameter scales</summary><div class=pair><label>Δn<input type=number step=any id=scaleN></label><label>Δk<input type=number step=any id=scaleK></label><label>Δd (nm)<input type=number step=any id=scaleD></label></div></details><button id=runPlan>Run search</button><p id=planStatus role=status></p></div>
+<main><div class=row><h1>Ellipsometry simulator</h1><button id=measBtn>Measured data</button><button id=instBtn>Instrument</button><button id=planBtn>Experiment planner</button><div class=seg><button id=staticMode>Static</button><button id=fsMode>Femtosecond</button></div></div>
+<div class="row strip"><select id=preset aria-label="Instrument"><option>ELIps · E1 reference</option><option>General purpose</option></select><span id=spec></span><small>Research prototype · 0.5.2</small></div>
+<section id=measured hidden><h2>Measured data · NdNiO₃ / LaAlO₃</h2><p>50 nm film · 400 nm pump selected first when present. <a target="_blank" href="https://zenodo.org/records/20433965">Gutiérrez Vela, Espinoza et al. · Zenodo 20433965</a> · CC BY 4.0 · <a href="https://doi.org/10.1021/acsphotonics.6c01634">Paper</a></p><button id=getData>Load from Zenodo</button> or select the ZIP or extracted TXT files <input id=inData type=file multiple accept=".txt,.zip"><p id=measMsg>Files stay in your browser. The simulation below is independent until you sample residuals.</p><div id=measPanel hidden><select id=measChoice></select><label><input id=baseline type=checkbox style="display:inline;width:auto"> Subtract mean before cutoff (Δ uses circular mean in degrees)</label><div id=measGraph hidden><p id=scaleData></p><canvas id=measCanvas style="width:100%;height:310px;image-rendering:pixelated;cursor:crosshair"></canvas><p>Rows and columns are equally spaced by sample index. Grey marks missing data. Move across the map to inspect a time trace.</p><b id=readData></b><div id=traceData></div><details open><summary>Pre-pump scatter · processed angles only</summary><p>Set the last baseline delay before pump arrival. Use a guard interval to exclude the pulse overlap. Assumes angles in degrees and time in ps. Select a Ψ or Δ matrix and a matching Delay scan quantity below.</p><label>Use delays earlier than (ps)<input id=cutoff type=number max=0 step=any value="-0.2"></label><button id=sampleNoise>Sample residuals onto delay scan</button><p id=noiseMsg></p><div id=resPlot></div><button id=noiseCSV hidden>Export comparison CSV</button><p>Independent resampling of centred pre-pump values at the nearest energy. This transfers processed scatter only. It cannot reproduce drift, spectral correlations, detector background or absolute detection limits.</p></details><button id=outData>Export displayed matrix CSV</button></div></div></section><section id=inst hidden><div class=row><h2>Instrument · rotating compensator</h2><button id=instClose>Close</button></div><p>Polariser → Sample → Rotating compensator → Analyser → Detector  ·  Idealised ELIps geometry with editable example settings</p><div class=planlayout><div><div class=pair><label>Polariser (°)<input type=number step=any id=polar></label><label>Analyser (°)<input type=number step=any id=analysisAngle></label><label>Retardance (°)<input type=number step=any id=retard></label><label>Start angle (°)<input type=number step=any id=zeroC></label><label>Positions<select id=positions><option>8</option><option>12</option><option>16</option><option>24</option><option>36</option><option>72</option></select></label><label>Delay (ps)<input type=number step=any id=shotDelay></label><label>C offset (°)<input type=number step=any id=errC></label><label>Retardance error (°)<input type=number step=any id=errR></label></div><button id=idealI>Clear offsets</button></div><div class=inside><div><label>Detector signal<select id=displayI><option>Intensity</option><option>Difference</option></select></label><div id=instPlot></div><button id=instCSV>Export detector CSV</button></div><div id=resultsI></div></div></div><p id=instError class=alert></p><details><summary>Instrument model and assumptions</summary><p>At the selected probe wavelength, P sets the input electric field direction from p towards s, independently of the power-budget selector. The reflected Jones field passes through a linear retarder with fast axis C and slow-axis factor exp(iΓ), then a linear analyser. The detector displays transmitted intensity relative to the probe after P. Angles sample a half-turn, excluding the repeated endpoint.</p><p>In femtosecond mode the chosen delay includes chirp and Gaussian time resolution. The simulator averages intensity before reconstructing angles. Use Difference to see small pump signals. A least-squares inversion at nominal settings recovers |rp|², |rs|² and the complex cross term rp rs*. Ψ comes from the amplitude ratio and Δ from the cross-term phase. Bias is the static difference from the optical solution. Offsets affect the forward model only. These are ideal relative signals without measured detector noise, throughput or spectral averaging. This generic reconstruction is independent of the station software. <a href="https://doi.org/10.1063/5.0027219">Instrument reference</a></p></details></section><section id=plan hidden><div class=row><h2>Experiment planner</h2><button id=hidePlan>Close</button></div><p>Local sensitivity of the unpumped top film. Use accessible angles and wavelengths. Scores do not predict measurement time or noise.</p><div class=planlayout><div><label>Optimisation target<select id=goal><option>Separate n, k and thickness</option><option>Sensitivity to n</option><option>Sensitivity to k</option><option>Sensitivity to thickness</option></select></label><label>Score<select id=weighting><option>Reflection weighted</option><option>Polarisation only</option></select></label><div class=pair><label>Min λ (nm)<input type=number step=any id=pMin></label><label>Max λ (nm)<input type=number step=any id=pMax></label><label>Min θ (°)<input type=number step=any id=aMin></label><label>Max θ (°)<input type=number step=any id=aMax></label></div><label>Top film<select id=dMode><option>Current film</option><option>Search thickness</option></select></label><div id=thickBounds hidden><div class=pair><label>Min d (nm)<input type=number step=any id=dMin></label><label>Max d (nm)<input type=number step=any id=dMax></label></div></div><details><summary>Parameter scales</summary><div class=pair><label>Δn<input type=number step=any id=scaleN></label><label>Δk<input type=number step=any id=scaleK></label><label>Δd (nm)<input type=number step=any id=scaleD></label></div></details><button id=runPlan>Run search</button><p id=planStatus role=status></p></div>
 <div id=planOutput hidden><div class=reco><small>Recommended grid settings</small><h2 id=planBest></h2><small id=edge></small></div>
 <div class=inside><div><div class=row><label>Thickness slice<select id=pageD></select></label><button id=backBest>Best set</button><button id=designCSV>Export CSV</button></div>
 <div id=designGraph></div><div class=row><small>0%</small><span class=ramp></span><small>100% of best</small></div><p>Click a cell to inspect it. Orange marks the selected angle. White marks companion angles. Grey cells are excluded.</p><div id=bars></div></div>
@@ -554,13 +554,131 @@ function wireInstrument(){
  $('idealI').onclick=()=>{$('errC').value=$('errR').value=0;instrument()};
  for(let k in instDefaults)$(k).oninput=instrument
 }
+</script><script>const el=id=>document.getElementById(id);
+let maps=[],current,axisT,axisE,values;
+async function unpack(buf,depth=0){
+ if(depth>1)throw Error('Extract the archive and select TXT files.');
+ let v=new DataView(buf),i=buf.byteLength-22,entries=[];
+ while(i>=0&&v.getUint32(i,true)!==0x06054b50)i--;
+ if(i<0)throw Error('Invalid ZIP. Extract and select TXT files.');
+ let count=v.getUint16(i+10,true),pos=v.getUint32(i+16,true);
+ for(let j=0;j<count;j++){
+ let n=v.getUint16(pos+28,true),path=new TextDecoder().decode(new Uint8Array(buf,pos+46,n)),k=v.getUint32(pos+42,true),method=v.getUint16(pos+10,true),len=v.getUint32(pos+20,true),size=v.getUint32(pos+24,true);
+ pos+=46+n+v.getUint16(pos+30,true)+v.getUint16(pos+32,true);
+ if(!/\.(txt|zip)$/i.test(path)||path.includes('__MACOSX')||size>80000000)continue;
+ let start=k+30+v.getUint16(k+26,true)+v.getUint16(k+28,true),data=buf.slice(start,start+len);
+ if(method===8)data=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+ if(method!==8&&method!==0||data.byteLength!==size)throw Error('Unsupported compression. Extract and select TXT files.');
+ if(/zip$/i.test(path))entries.push(...await unpack(data,depth+1));else entries.push([path,new TextDecoder().decode(data)])
+ }
+ return entries
+}
+function parseData(txt){
+ let rows=txt.trim().split(/\r?\n/).filter(s=>s.trim()&&!s.trim().startsWith('#')).map(s=>s.trim().split(/[\s,;]+/).map(Number));
+ let t=rows.shift(),n=rows[0].length-1;t=t.slice(-n);
+ if(n<2||t.length!==n||!t.every(Number.isFinite)||rows.length<2||rows.some(r=>r.length!==n+1||!(r[0]>0)))throw Error('Expected delay row in ps followed by photon energy (eV) and signal columns.');
+ let ix=t.map((_,i)=>i).sort((a,b)=>t[a]-t[b]);rows.sort((a,b)=>a[0]-b[0]);
+ return [ix.map(i=>t[i]),rows.map(r=>r[0]),rows.map(r=>ix.map(i=>r[i+1]))]
+}
+function loadMaps(entries){
+ maps=entries.filter(([name])=>/(^|\/)(psi|delta|(?:diff)?pseudoepsilon[12])\.txt$/i.test(name)).sort((a,b)=>rank(a[0])-rank(b[0]));
+ function rank(x){return (x.includes('400')?0:10)+(/psi.txt$/i.test(x)?0:1)}
+ if(!maps.length)throw Error('No matching TXT matrices found.');
+ el('measChoice').replaceChildren(...maps.map(([name],i)=>new Option(name,i)));
+ el('measPanel').hidden=false;el('measMsg').textContent=maps.length+' local matrices · check the pump folder and angle units before interpretation.';chooseData()
+}
+function chooseData(){clearResiduals();
+ el('measGraph').hidden=true;
+ try{
+ current=maps[+el('measChoice').value];[axisT,axisE,values]=parseData(current[1]);paintData()
+ }catch(e){el('measMsg').textContent=e.message}
+}
+function paintData(){
+ let baseline=el('baseline').checked,phase=/delta.txt$/i.test(current[0]),neg=axisT.map(t=>t<Math.min(0,num('cutoff')));
+ let arr=values.map(row=>{
+ if(!baseline)return row;
+ let b=row.filter((x,i)=>neg[i]&&Number.isFinite(x)),mean=phase?Math.atan2(b.reduce((s,x)=>s+Math.sin(rad*x),0),b.reduce((s,x)=>s+Math.cos(rad*x),0))/rad:b.reduce((s,x)=>s+x,0)/b.length;
+ return row.map(x=>!b.length?NaN:phase?wrap(x-mean):x-mean)
+ });
+ let lo=Infinity,hi=-Infinity;
+ for(let row of arr)for(let x of row)if(Number.isFinite(x)){lo=Math.min(lo,x);hi=Math.max(hi,x)}
+ el('measGraph').hidden=!isFinite(lo);
+ if(!isFinite(lo)){el('measMsg').textContent='No valid values. Check negative delays or disable subtraction.';return}
+ if(baseline){hi=Math.max(Math.abs(lo),Math.abs(hi));lo=-hi}
+ let can=el('measCanvas'),w=can.width=axisT.length,h=can.height=axisE.length,ctx=can.getContext('2d'),im=ctx.createImageData(w,h);
+ arr.forEach((row,j)=>row.forEach((x,i)=>{
+ let t=(x-lo)/(hi-lo||1),s=2*Math.abs(t-.5),color=t<.5?[21,73,170]:[197,61,24];
+ im.data.set(isFinite(x)?[...color.map(c=>245*(1-s)+s*c),255]:[110,110,110,255],4*((h-1-j)*w+i))
+ }));ctx.putImageData(im,0,0);
+ el('scaleData').textContent=h+' energies ↑ '+axisE[0]+' to '+axisE.at(-1)+' eV · '+w+' delays → '+axisT[0]+' to '+axisT.at(-1)+' ps · blue '+lo.toPrecision(5)+' / red '+hi.toPrecision(5);
+ function point(i,j){
+ el('readData').textContent=axisT[i]+' ps · '+axisE[j]+' eV · '+fmt(1239.841984/axisE[j],2)+' nm · '+arr[j][i].toPrecision(7);
+ let path='',pen=false;
+ arr[j].forEach((x,k)=>{if(!isFinite(x)){pen=false;return}path+=(pen?'L':'M')+(8+584*(axisT[k]-axisT[0])/(axisT.at(-1)-axisT[0]||1))+' '+(96-90*(x-lo)/(hi-lo||1));pen=true});
+ el('traceData').innerHTML='<svg viewBox="0 0 600 122"><path d="'+path+'" stroke="#087467" stroke-width="2" fill="none"/><text x="8" y="118" font-size="12">Delay (ps) · linear scale · '+axisT[0]+' to '+axisT.at(-1)+'</text></svg>'
+ }
+ point(0,Math.floor(h/2));
+ can.onpointermove=e=>{let b=can.getBoundingClientRect();point(Math.max(0,Math.min(w-1,Math.floor(w*(e.clientX-b.left)/b.width))),Math.max(0,Math.min(h-1,h-1-Math.floor(h*(e.clientY-b.top)/b.height))))};
+ el('outData').onclick=()=>download('measured.csv',[['eV / ps',...axisT],...arr.map((row,i)=>[axisE[i],...row])].map(r=>r.join(',')).join('\n'),'text/csv')
+}
+el('measBtn').onclick=()=>{el('measured').hidden=!el('measured').hidden};
+el('measChoice').onchange=chooseData;el('baseline').onchange=chooseData;
+async function importMaps(files){
+ el('measPanel').hidden=true;
+ try{let all=[];for(let f of files)all.push(...(/zip$/i.test(f.name)?await unpack(await f.arrayBuffer()):[[f.name,await f.text()]]));loadMaps(all)}
+ catch(e){el('measMsg').textContent=e.message}
+}
+el('inData').onchange=e=>importMaps(e.target.files);
+el('getData').onclick=async()=>{
+ el('measMsg').textContent='Requesting archive…';
+ try{
+ let res=await fetch('https://zenodo.org/api/records/20433965/files-archive',{signal:AbortSignal.timeout(60000)});
+ if(!res.ok)throw Error();
+ await importMaps([new File([await res.blob()],'data.zip')])
+ }catch{el('measMsg').textContent='Direct download unavailable. Download the ZIP from the record and select it here.'}
+}
+function clearResiduals(){
+ el('noiseMsg').textContent=el('resPlot').textContent='';el('noiseCSV').hidden=true
+}
+el('cutoff').oninput=chooseData;
+el('sampleNoise').onclick=()=>{
+ clearResiduals();
+ let msg=el('noiseMsg'),q=/psi\.txt$/i.test(current[0])?1:/delta\.txt$/i.test(current[0])?2:0;
+ if(!q||mode()!==3||!fs||$('quantity').selectedIndex+1!==q||!rows.length){msg.textContent='Select psi.txt with δΨ, or delta.txt with δΔ, in Femtosecond → Delay scan.';return}
+ if(!v('cutoff')||num('cutoff')>0){msg.textContent='Enter a nonpositive cutoff.';return}
+ let e=1239.841984/num('wave');
+ if(e<axisE[0]||e>axisE.at(-1)){msg.textContent='Probe wavelength outside measured energy range.';return}
+ let j=axisE.reduce((k,x,i)=>Math.abs(x-e)<Math.abs(axisE[k]-e)?i:k,0);
+ let a=values[j].filter((x,i)=>axisT[i]<num('cutoff')&&Number.isFinite(x));
+ if(a.length<3){msg.textContent='Fewer than three valid pre-pump points. No noise added.';return}
+ let b=q===2?Math.atan2(a.reduce((s,x)=>s+Math.sin(rad*x),0),a.reduce((s,x)=>s+Math.cos(rad*x),0))/rad:a.reduce((s,x)=>s+x,0)/a.length;
+ let pool=a.map(x=>q===2?wrap(x-b):x-b),sd=Math.sqrt(pool.reduce((s,x)=>s+x*x,0)/(a.length-1));
+ msg.textContent=axisE[j]+' eV · '+a.length+' delays · baseline '+fmt(b,6)+'° · sample scatter '+sd.toPrecision(4)+'°'+(a.length<10?' · small sample':'');
+ let data=rows.map(r=>[r[0],r[q],r[q]+pool[Math.floor(Math.random()*pool.length)]]);
+ let flat=data.flatMap(r=>r.slice(1)),lo=Math.min(...flat),hi=Math.max(...flat);
+ let points=k=>data.map((r,i)=>(20+i*550/(data.length-1))+','+(160-130*(r[k]-lo)/(hi-lo||1))).join(' ');
+ el('resPlot').innerHTML='<svg viewBox="0 0 600 200"><polyline fill="none" stroke="#cf702c" points="'+points(2)+'"/><polyline fill="none" stroke="#006a62" stroke-width="2" points="'+points(1)+'"/><text x="20" y="18" font-size="12">Ideal (teal) · resampled (orange) · '+lo.toPrecision(3)+' to '+hi.toPrecision(3)+'°</text><text x="20" y="186" font-size="12">Delay '+data[0][0]+' to '+fmt(data.at(-1)[0])+' ps</text></svg>';
+ el('noiseCSV').hidden=false;el('noiseCSV').onclick=()=>download('resampled.csv',['delay_ps,ideal_deg,resampled_deg',...data.map(r=>r.join(','))].join('\n'),'text/csv')
+}
 </script><script>const $=id=>document.getElementById(id), v=id=>$(id).value,num=id=>Number(v(id)),fmt=(n,d=4)=>Number(n.toFixed(d)),pct=n=>fmt(100*n)+'%',stack0=()=>[{m:'Au',d:35},{m:'SiO2',d:0}];
 let stack,fs,rows,chart,keys,custom={},base=Object.keys(DB);
 const init={...instDefaults,...planDefaults,...dynDefaults,...pumpDefaults,wave:550,angle:65,pol:'u',dn:.005,dk:-.01,tau:4,irf:100};
 const ranges=[[350,700,'nm'],[20,89,'°'],[0,0,'nm'],[-.5,15,'ps']];
 const mode=()=>$('view').selectedIndex;
 function films(){
- $('films').innerHTML=stack.map(({m,d},i)=>'<div class=film><small>'+(i===stack.length-1?'Substrate · semi-infinite':'Film '+(i+1)+' · nm')+'</small><div class=row><select aria-label="Material '+i+'" onchange="stack['+i+'].m=this.value;render()">'+Object.keys(DB).map(a=>'<option '+(a===m?'selected':'')+'>'+a+'</option>').join('')+'</select>'+(i===stack.length-1?'':'<input aria-label="Thickness '+i+'" type=number min=0 step=any value="'+d+'" oninput="stack['+i+'].d=this.valueAsNumber;render()"><button aria-label="Remove" onclick="stack.splice('+i+',1);films();render()">×</button>')+'</div></div>').join('')
+ $('films').innerHTML=stack.map(({m,d},i)=>`<div class=film><small>${i===stack.length-1?'Substrate · semi-infinite':'Film '+(i+1)+' · nm'}</small><div class=row><select aria-label="Material ${i}" onchange="chooseMedium(${i},this.value)">${[...Object.keys(DB),'Custom'].map(a=>'<option '+(a===m?'selected':'')+'>'+a+'</option>').join('')}</select>${i===stack.length-1?'':`<input aria-label="Thickness ${i}" type=number min=0 step=any value="${d}" oninput="stack[${i}].d=this.valueAsNumber;render()"><button aria-label="Remove" onclick="stack.splice(${i},1);films();render()">×</button>`}</div>${custom[m]?`<small>Custom · ${DB[m].lo}–${DB[m].hi} nm</small><button onclick="chooseMedium(${i},'Custom')">Edit custom material</button>`:''}</div>`).join('')
+}
+let editIndex=0;
+function chooseMedium(i,m){
+ if(m!=='Custom'){stack[i].m=m;films();render();return}
+ editIndex=i;films();let old=stack[i].m, data=custom[old],n=1.5,k=0;
+ if(data)[,n,k]=data[0];
+ show(`<h2>Custom material · ${i===stack.length-1?'substrate':'film '+(i+1)}</h2><p>Create an independent material for this layer. All values are illustrative until you replace them.</p><div class=pair><label>n<input type=number step=any id=cn value="${n}"></label><label>k<input type=number step=any id=ck value="${k}"></label></div><button id=constant>Use constant n and k</button><p>Constant approximation over 100–10000 nm. For dispersion, paste or load wavelength in nm, n, k with one row per wavelength. Cover the pump and probe ranges.</p><input type=file id=ctable accept=".csv,.txt"><textarea id=ctext style="width:100%;height:110px" placeholder="wavelength_nm,n,k"></textarea><button id=tableBtn>Apply table</button><p class=alert id=cwarn></p>`);
+ $('ctext').value=data?data.map(r=>r.join(',')).join('\n'):'';
+ $('ctable').onchange=async e=>{$('ctext').value=await e.target.files[0].text()};
+ function apply(a){try{let idx=1;while(DB['User'+idx])idx++;let name='User'+idx;addData(name,a);stack[i].m=name;document.querySelector('dialog').close();films();render()}catch(e){$('cwarn').textContent=e.message}}
+ $('constant').onclick=()=>apply([100,10000].map(w=>[w,$('cn').valueAsNumber,$('ck').valueAsNumber]));
+ $('tableBtn').onclick=()=>{let a=v('ctext').trim().split(/\r?\n/).map(x=>x.trim().split(/[,;\s]+/).map(Number));if(isNaN(a[0][0]))a.shift();apply(a)}
 }
 function changeView(){
  let j=mode(),[l,h,u]=ranges[j];
@@ -592,6 +710,7 @@ function scene(a,w){
  <path d="M320 90 A36 36 0 0 1 ${320+36*Math.sin(a*rad)} ${126-36*Math.cos(a*rad)}" stroke="white" fill="none"/>${layers}</svg>`
 }
 function render(){
+ clearResiduals();
  invalidate();$('thickBounds').hidden=v("dMode")==="Current film";
  clearMovie();
  $('reading').textContent=$('colour').textContent='';
@@ -640,6 +759,7 @@ function scan(j,w,a,pol){
  for(let i=0;i<=350;i++){let x=l+(h-l)*i/350,b=optics(stack,j?w:x,j?x:a,pol);rows.push([x,b.psi,b.delta,100*b.R,100*b.T,100*b.A.reduce((a,b)=>a+b,0),100*b.p.R,100*b.s.R])}
 }
 function draw(){
+ clearResiduals();
  if(!rows.length)return;
  let q=$('quantity').selectedIndex+1,unit=['Wavelength (nm)','Incidence (°)','Depth (nm)','Delay (ps)'][mode()];
  keys=[unit,...Array.from($('quantity').options,x=>x.text.replaceAll(',',' '))];
@@ -732,5 +852,5 @@ const manual=`<h2>Getting started</h2>
 <p>Time zero shifts by chirp × (λ−λref) in fs. Positive slope moves long wavelengths to later delays. Enter a total Gaussian response FWHM or calculate it in quadrature from pump and probe intensity FWHM and 2.355 times the RMS timing jitter. No extra pulse width is applied to an effective IRF. The model Gaussian-averages differential signals and input amplitudes, retaining the causal boundary within ±6σ. Shortest phase differences are used. A 65-point amplitude interpolation accelerates evaluation of the nonlinear optics. The map uses 71 wavelengths and 601 delays. Narrow the delay window to resolve fast oscillations. This is idealised optics, without instrumental noise, spectral binning or polarimeter reconstruction.</p>
 <p>Uniform excitation changes the top film as one layer. Other profiles split that film into 24 equal slabs and weight δn and δk by exp(−z/L) or equilibrium local pump absorption normalised to its sampled maximum. The δn and δk plots report smoothed input amplitudes before depth weighting. Total δd is distributed uniformly. Check that the slab spacing resolves the excitation depth. No carrier diffusion, heat transport or strain propagation is implied. Time-dependent indices and thickness are prescribed, not fitted material responses.</p>
 <h3>Experiment planner</h3><p>Choose Experiment planner at the top. Inspect the default three-angle design or select a specific sensitivity target. Change the search bounds and select Run search. Click a map cell or thickness bar and apply the highlighted setting. The planner contains the full scoring method under How to interpret this search.</p><h3>Local data</h3>
-<p>Import a three-column CSV with increasing wavelength in nm, n and k. One header row is optional. Import replaces the top material and adds a User entry. Save includes all imported tables locally. Load a previously saved JSON to restore settings. Share setup is for built-in materials on a hosted copy only. Check data ranges under Materials.</p>`;
+<p>Choose Custom in any film or substrate to enter constant n and k or paste a dispersion table. Each edit creates a new local User entry. Save and Load preserve custom data. The separate Import n,k button targets the first layer. Import a three-column CSV with increasing wavelength in nm, n and k. One header row is optional. Import replaces the top material and adds a User entry. Save includes all imported tables locally. Load a previously saved JSON to restore settings. Share setup is for built-in materials on a hosted copy only. Check data ranges under Materials.</p>`;
 </script></html>
